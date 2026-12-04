@@ -104,7 +104,8 @@ let startWidth = 0
 const layoutPaddingRight = computed(() => agentStore.isTeleportedToBody && agentStore.isChatOpen ? `${remToPx(agentStore.chatWidth)}px` : '');
 watch(layoutPaddingRight, setLayoutPaddingRight);
 
-onClickOutside(chatSurface as any, () => {if (!agentStore.isTeleportedToBody && !agentStore.isFullScreen) agentStore.setIsChatOpen(false);});
+// the mode menu is teleported to body, so its clicks land outside the chat surface
+onClickOutside(chatSurface as any, () => {if (!agentStore.isTeleportedToBody && !agentStore.isFullScreen) agentStore.setIsChatOpen(false);}, { ignore: ['.afcl-dropdown-menu-content'] });
 
 onMounted(async () => {
   window.addEventListener('resize', updateHeight)
