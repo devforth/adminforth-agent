@@ -2,7 +2,7 @@ import { logger, type IHttpServer } from "adminforth";
 import { z } from "zod";
 import { createSseEventEmitter } from "../sse/sseWriter.js";
 import type { AgentEventEmitter } from "../../domain/agentEvents.js";
-import { getErrorMessage } from "../../shared/errors.js";
+import { getErrorDetails, getErrorMessage } from "../../shared/errors.js";
 import type { CurrentPageContext } from "../../tools/getUserLocation.js";
 import type { CoreEndpointsContext } from "./context.js";
 import type { ImageAttachmentsLimits } from "../../domain/imageAttachments.js";
@@ -114,7 +114,7 @@ async function runOnStream(emit: AgentEventEmitter, run: () => Promise<unknown>)
     await run();
   } catch (error) {
     const message = getErrorMessage(error);
-    logger.error(`Agent turn failed before it started: ${message}`);
+    logger.error(`Agent turn failed before it started: ${getErrorDetails(error)}`);
     await emit({ type: "error", error: message });
     await emit({ type: "finish" });
   }

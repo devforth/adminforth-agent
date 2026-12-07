@@ -1,5 +1,5 @@
 import { VegaLiteStreamBuffer } from '../domain/vegaLiteStreamBuffer.js';
-import { isAbortError, getErrorMessage } from '../shared/errors.js';
+import { isAbortError, getErrorMessage, getErrorDetails } from '../shared/errors.js';
 import { sanitizeSpeechText } from '../shared/sanitizeSpeechText.js';
 import { detectUserLanguage } from '../domain/languageDetect.js';
 import { createToolCallTracker } from '../domain/toolCallEvents.js';
@@ -60,6 +60,16 @@ describe('error helpers', () => {
     expect(getErrorMessage(new Error('boom'))).toBe('boom');
     expect(getErrorMessage('plain')).toBe('plain');
     expect(getErrorMessage(123)).toBe('123');
+  });
+
+  it('getErrorDetails gives the stack and the nested errors of an AggregateError', () => {
+    const error = new TypeError('boom');
+    expect(getErrorDetails(error)).toBe(error.stack);
+    expect(getErrorDetails('plain')).toBe('plain');
+
+    const nested = new Error('inner');
+    const aggregate = new AggregateError([nested, 'raw'], 'outer');
+    expect(getErrorDetails(aggregate)).toBe(`${aggregate.stack}\nNested errors:\n1. ${nested.stack}\n2. raw`);
   });
 
   it('isAbortError recognizes abort error names only', () => {

@@ -1,5 +1,5 @@
 import { logger } from "adminforth";
-import { getErrorMessage, isAbortError } from "../../shared/errors.js";
+import { getErrorDetails, getErrorMessage, isAbortError } from "../../shared/errors.js";
 import { sanitizeSpeechText } from "../../shared/sanitizeSpeechText.js";
 import type {
   RunAndPersistAgentResponseInput,
@@ -32,7 +32,7 @@ export class SpeechTurnService {
         return null;
       }
 
-      logger.error(`Agent speech transcription failed:\n${getErrorMessage(error)}`);
+      logger.error(`Agent speech transcription failed:\n${getErrorDetails(error)}`);
       await input.emit({
         type: "error",
         error: "Speech transcription failed. Check server logs for details.",
@@ -166,7 +166,7 @@ export class SpeechTurnService {
       if (input.abortSignal?.aborted || isAbortError(error)) {
         logger.info("Agent speech audio streaming aborted by the client");
       } else {
-        logger.error(`Agent speech audio streaming failed:\n${getErrorMessage(error)}`);
+        logger.error(`Agent speech audio streaming failed:\n${getErrorDetails(error)}`);
         await input.emit({
           type: "error",
           error: getErrorMessage(error),

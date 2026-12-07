@@ -1,7 +1,7 @@
 import { logger, Filters, type AdminUser, type IAdminForth } from "adminforth";
 import { randomUUID } from "crypto";
 import { VegaLiteStreamBuffer } from "../domain/vegaLiteStreamBuffer.js";
-import { getErrorMessage, isAbortError } from "../shared/errors.js";
+import { getErrorDetails, getErrorMessage, isAbortError } from "../shared/errors.js";
 import type { DetectedLanguage, PreviousUserMessage } from "../domain/languageDetect.js";
 import type { AgentSessionStore } from "../persistence/sessionStore.js";
 import type { TurnAttachments } from "../persistence/turnAttachments.js";
@@ -183,7 +183,7 @@ export class RunTurnUseCase {
         });
       } catch (error) {
         logger.error(
-          `Failed to read pending approval state from checkpoint for session "${sessionId}": ${getErrorMessage(error)}`,
+          `Failed to read pending approval state from checkpoint for session "${sessionId}": ${getErrorDetails(error)}`,
         );
         throw error;
       }
@@ -535,7 +535,7 @@ export class RunTurnUseCase {
       } else {
         failed = true;
         fullResponse = getErrorMessage(error);
-        logger.error(`${input.failureLogMessage}:\n${fullResponse}`);
+        logger.error(`${input.failureLogMessage}:\n${getErrorDetails(error)}`);
       }
     }
 

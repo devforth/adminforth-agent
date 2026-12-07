@@ -10,7 +10,7 @@ import {
 } from "../../domain/toolCallEvents.js";
 import type { AgentEventEmitter } from "../../domain/agentEvents.js";
 import type { SequenceDebugCollector } from "./sequenceDebug.js";
-import { isAbortError } from "../../shared/errors.js";
+import { getErrorDetails, isAbortError } from "../../shared/errors.js";
 
 function getEnabledToolNames(messages: unknown[]) {
   const enabledToolNames = new Set<string>();
@@ -121,7 +121,7 @@ export function createMcpToolsMiddleware(
         const message = error instanceof Error ? error.message : String(error);
 
         logger.error(
-          `Error calling tool "${request.toolCall.name}": ${error instanceof Error ? error.stack ?? error.message : String(error)}`,
+          `Error calling tool "${request.toolCall.name}": ${getErrorDetails(error)}`,
         );
         toolCallTracker.finishError(`Error: ${message}`);
         return new ToolMessage({

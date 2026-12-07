@@ -14,7 +14,7 @@ import type {
   RunAndPersistAgentResponseInput,
   RunAndPersistAgentResponseResult,
 } from "../../domain/turnTypes.js";
-import { getErrorMessage, isAbortError } from "../../shared/errors.js";
+import { getErrorDetails, isAbortError } from "../../shared/errors.js";
 import type { AgentSessionStore } from "../../persistence/sessionStore.js";
 import { sanitizeSpeechText } from "../../shared/sanitizeSpeechText.js";
 import type { PluginOptions } from "../../types.js";
@@ -120,7 +120,7 @@ export class ChatSurfaceService {
         return;
       }
 
-      logger.error(`Agent ${incoming.surface} surface speech transcription failed:\n${getErrorMessage(error)}`);
+      logger.error(`Agent ${incoming.surface} surface speech transcription failed:\n${getErrorDetails(error)}`);
       await sink.emit({
         type: "error",
         message: "Speech transcription failed. Check server logs for details.",
@@ -172,7 +172,7 @@ export class ChatSurfaceService {
         return;
       }
 
-      logger.error(`Agent ${incoming.surface} surface speech synthesis failed:\n${getErrorMessage(error)}`);
+      logger.error(`Agent ${incoming.surface} surface speech synthesis failed:\n${getErrorDetails(error)}`);
       await sink.emit({
         type: "error",
         message: "Speech synthesis failed. Check server logs for details.",
