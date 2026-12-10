@@ -204,6 +204,8 @@ export function createMarkdownView(el: HTMLElement, labels: MarkdownLabels): Mar
         // read on every render, a theme switch renders the chart again with the tokens of the new theme
         config: vegaLiteConfig(container),
         tooltip: { theme: 'af' },
+        // interpret Vega expressions instead of compiling them with new Function, so charts also render under a CSP without 'unsafe-eval'
+        ast: true,
       });
       if (charts.get(container)?.key === key) {
         charts.get(container)!.result = result;
