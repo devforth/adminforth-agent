@@ -34,6 +34,8 @@ function createAgentEventStream(
       : {}),
   });
 
+  const keepAlive = setInterval(() => (res.writableEnded || res.destroyed ? clearInterval(keepAlive) : res.write(": ping\n\n")), 15000);
+  keepAlive.unref();
   const stream = {
     send(obj: unknown) {
       if (isStreamClosed || res.writableEnded || res.destroyed) {

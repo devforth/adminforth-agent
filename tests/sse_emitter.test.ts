@@ -1,3 +1,4 @@
+import { jest } from '@jest/globals';
 import { createSseEventEmitter } from '../transport/sse/sseWriter.js';
 
 // Characterization tests for the outbound SSE wire contract. This is the plugin's
@@ -161,5 +162,21 @@ describe('adminforth-agent SSE event emitter', () => {
     const countAfterFinish = res.raw.length;
     await emit({ type: 'text-delta', delta: 'late' });
     expect(res.raw.length).toBe(countAfterFinish);
+  });
+
+  it('pings every 15 s so proxies keep an idle stream open, and stops after end()', async () => {
+    jest.useFakeTimers();
+    try {
+      const res = createFakeRes();
+      const emit = createSseEventEmitter(res as any, { vercelAiUiMessageStream: true });
+      jest.advanceTimersByTime(15000);
+      expect(res.raw).toEqual([': ping\n\n']);
+      await emit({ type: 'finish' });
+      const countAfterFinish = res.raw.length;
+      jest.advanceTimersByTime(60000);
+      expect(res.raw.length).toBe(countAfterFinish);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
