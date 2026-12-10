@@ -12,19 +12,19 @@
   "packageManager": "pnpm@10.33.0",
   "dependencies": {
     "@ricky0123/vad-web": "^0.0.30",
-    "@shikijs/langs": "^4.5.0",
-    "@shikijs/themes": "^4.5.0",
+    "@shikijs/langs": "^4.6.0",
+    "@shikijs/themes": "^4.6.0",
     "@vueuse/core": "^14.2.1",
     "ai": "6.0.168",
     "custom-vue-scrollbar": "^0.0.8",
-    "dompurify": "^3.3.3",
+    "dompurify": "^3.5.1",
     "idiomorph": "^0.8.0",
     "katex": "^0.16.45",
-    "marked": "^18.0.0",
+    "marked": "^18.4.0",
     "onnxruntime-web": "1.27.0",
-    "remend": "^1.4.0",
-    "shiki": "^4.5.0",
-    "vega-embed": "^7.1.0",
+    "remend": "^1.5.1",
+    "shiki": "^4.6.0",
+    "vega-embed": "^7.4.0",
     "voice-activity-detection": "^0.0.5"
   }
 }
