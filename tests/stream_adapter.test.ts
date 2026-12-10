@@ -34,6 +34,22 @@ describe('parseRawStreamChunk', () => {
     expect(out).toEqual([{ kind: 'text', delta: 'B' }]);
   });
 
+  it('drops the whole message a model node streams again when it ends', () => {
+    const out = parseRawStreamChunk([
+      'messages',
+      [{ content: [{ type: 'text', text: 'Hi' }] }, { langgraph_node: 'model_request', name: 'model_request' }],
+    ]);
+    expect(out).toEqual([]);
+  });
+
+  it('keeps tokens of a chat model whose metadata has no ls_model_type', () => {
+    const out = parseRawStreamChunk([
+      'messages',
+      [{ content: [{ type: 'text', text: 'Hi' }] }, { langgraph_node: 'model_request', name: 'ThirdPartyChat' }],
+    ]);
+    expect(out).toEqual([{ kind: 'text', delta: 'Hi' }]);
+  });
+
   it('drops tokens emitted by non-model nodes', () => {
     const out = parseRawStreamChunk([
       'messages',
