@@ -15,7 +15,7 @@
     "@shikijs/langs": "^4.6.0",
     "@shikijs/themes": "^4.6.0",
     "@vueuse/core": "^15.1.0",
-    "ai": "6.0.168",
+    "ai": "7.0.188",
     "custom-vue-scrollbar": "^0.0.8",
     "dompurify": "^3.5.1",
     "idiomorph": "^0.8.0",
