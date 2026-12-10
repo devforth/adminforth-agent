@@ -55,6 +55,12 @@ type RawStreamEntry =
   | ["updates", Record<string, any>];
 
 function extractBlocks(token: any): any[] {
+  // OpenAI Responses' final response.completed chunk has content [], but its contentBlocks rebuild the whole reasoning
+  // summary from response_metadata.output, which already streamed as deltas. Every delta that carries text or reasoning
+  // has it in content; Anthropic and Gemini contentBlocks are built from content alone.
+  if (Array.isArray(token?.content) && token.content.length === 0) {
+    return [];
+  }
   if (Array.isArray(token?.contentBlocks)) {
     return token.contentBlocks;
   }
