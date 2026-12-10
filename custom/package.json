@@ -19,7 +19,7 @@
     "custom-vue-scrollbar": "^0.0.8",
     "dompurify": "^3.5.1",
     "idiomorph": "^0.8.0",
-    "katex": "^0.16.45",
+    "katex": "^0.19.1",
     "marked": "^18.4.0",
     "onnxruntime-web": "1.27.0",
     "remend": "^1.5.1",
