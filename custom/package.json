@@ -11,7 +11,7 @@
   "license": "ISC",
   "packageManager": "pnpm@10.33.0",
   "dependencies": {
-    "@ricky0123/vad-web": "^0.0.30",
+    "@ricky0123/vad-web": "^0.0.31",
     "@shikijs/langs": "^4.6.0",
     "@shikijs/themes": "^4.6.0",
     "@vueuse/core": "^15.1.0",
@@ -21,7 +21,7 @@
     "idiomorph": "^0.8.0",
     "katex": "^0.16.45",
     "marked": "^18.4.0",
-    "onnxruntime-web": "1.27.0",
+    "onnxruntime-web": "1.31.1",
     "remend": "^1.5.1",
     "shiki": "^4.6.0",
     "vega-embed": "^7.4.0"
