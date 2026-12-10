@@ -14,7 +14,7 @@
     "@ricky0123/vad-web": "^0.0.30",
     "@shikijs/langs": "^4.6.0",
     "@shikijs/themes": "^4.6.0",
-    "@vueuse/core": "^14.2.1",
+    "@vueuse/core": "^15.1.0",
     "ai": "6.0.168",
     "custom-vue-scrollbar": "^0.0.8",
     "dompurify": "^3.5.1",
