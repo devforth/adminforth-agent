@@ -24,7 +24,6 @@
     "onnxruntime-web": "1.27.0",
     "remend": "^1.5.1",
     "shiki": "^4.6.0",
-    "vega-embed": "^7.4.0",
-    "voice-activity-detection": "^0.0.5"
+    "vega-embed": "^7.4.0"
   }
 }
