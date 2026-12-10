@@ -1,3 +1,4 @@
+import { AIMessageChunk } from '@langchain/core/messages';
 import { normalizeInterrupts, parseRawStreamChunk } from '../llm/streamAdapter.js';
 
 // Characterization tests for the raw LangGraph -> typed AgentStreamChunk conversion
@@ -87,6 +88,44 @@ describe('parseRawStreamChunk', () => {
     expect(
       parseRawStreamChunk(['messages', [{ content: [] }, { langgraph_node: 'model' }]]),
     ).toEqual([]);
+  });
+
+  it('does not repeat an OpenAI Responses reasoning summary from the final response.completed chunk', () => {
+    // Shapes as @langchain/openai builds them: summary deltas carry the text in content, the final chunk has
+    // content [] and the whole output in response_metadata, from which contentBlocks rebuild the reasoning.
+    const delta = new AIMessageChunk({
+      content: [{ type: 'reasoning', reasoning: 'Need to ', index: 0 }],
+      additional_kwargs: {
+        reasoning: { type: 'reasoning', summary: [{ type: 'summary_text', text: 'Need to ', index: 0 }] },
+      },
+      response_metadata: { model_provider: 'openai' },
+    });
+    const completed = new AIMessageChunk({
+      content: [],
+      response_metadata: {
+        model_provider: 'openai',
+        output: [
+          { type: 'reasoning', id: 'rs_1', summary: [{ type: 'summary_text', text: 'Need to call the tool.' }] },
+          { type: 'message', id: 'msg_1', role: 'assistant', content: [{ type: 'output_text', text: 'Hi', annotations: [] }] },
+        ],
+      },
+    });
+    expect(completed.contentBlocks).toContainEqual(
+      expect.objectContaining({ type: 'reasoning', reasoning: 'Need to call the tool.' }),
+    );
+
+    expect(parseRawStreamChunk(['messages', [delta, { langgraph_node: 'model_request' }]])).toEqual([
+      { kind: 'reasoning', delta: 'Need to ' },
+    ]);
+    expect(parseRawStreamChunk(['messages', [completed, { langgraph_node: 'model_request' }]])).toEqual([]);
+  });
+
+  it('still reads string content, as Gemini and Chat Completions stream it', () => {
+    const out = parseRawStreamChunk([
+      'messages',
+      [new AIMessageChunk({ content: 'Hi', response_metadata: { model_provider: 'google-genai' } }), { langgraph_node: 'model' }],
+    ]);
+    expect(out).toEqual([{ kind: 'text', delta: 'Hi' }]);
   });
 });
 
