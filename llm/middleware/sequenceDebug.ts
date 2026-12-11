@@ -1,4 +1,6 @@
+import { getModelNameForTiktoken } from "@langchain/core/language_models/base";
 import { AIMessage } from "@langchain/core/messages";
+import { encodingForModel } from "@langchain/core/utils/tiktoken";
 import { createMiddleware } from "langchain";
 import YAML from "yaml";
 import type { ToolCallEvent } from "../../domain/toolCallEvents.js";
@@ -243,7 +245,16 @@ async function countTokens(model: unknown, content: string) {
     return 0;
   }
 
-  return await model.getNumTokens(content);
+  // same encoding choice as BaseLanguageModel.getNumTokens, minus its stack trace for model names js-tiktoken does not know (e.g. Claude)
+  const modelName = (model as { modelName?: unknown }).modelName;
+  try {
+    const encoding = await encodingForModel(
+      typeof modelName === "string" ? getModelNameForTiktoken(modelName) : "gpt2",
+    );
+    return encoding.encode(content).length;
+  } catch {
+    return Math.ceil(content.length / 4);
+  }
 }
 
 function extractSequenceResponseDebug(message: AIMessage): SequenceDebugModelCall {

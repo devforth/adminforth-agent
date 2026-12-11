@@ -215,6 +215,8 @@ export function createMarkdownView(
         config: vegaLiteConfig(container),
         tooltip: { theme: 'af' },
         loader: localOnlyLoader(vega),
+        // interpret Vega expressions instead of compiling them with new Function, so charts also render under a CSP without 'unsafe-eval'
+        ast: true,
       });
       if (charts.get(container)?.key === key) {
         charts.get(container)!.result = result;

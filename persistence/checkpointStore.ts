@@ -7,12 +7,16 @@ import {
   type CheckpointTuple,
   type PendingWrite,
   WRITES_IDX_MAP,
+  compareWritesSortKeys,
+  writesSortKey,
 } from "@langchain/langgraph-checkpoint";
 import type { PluginOptions } from "../types.js";
 import { Filters } from "adminforth";
 
 const ROOT_CHECKPOINT_NAMESPACE = "__root__";
 type CheckpointRow = Record<string, unknown>;
+/** The task path is stored after the write; rows written before it was stored hold only `[channel, value]`. */
+type StoredWrite = [channel: string, value: unknown, taskPath?: string];
 
 export class AdminForthCheckpointSaver extends BaseCheckpointSaver {
   constructor(
@@ -146,6 +150,7 @@ export class AdminForthCheckpointSaver extends BaseCheckpointSaver {
     config: RunnableConfig,
     writes: PendingWrite[],
     taskId: string,
+    taskPath?: string,
   ): Promise<void> {
     const r = this.resourceConfig;
     const { threadId, checkpointNs, checkpointId } = this.getConfigValues(config);
@@ -180,7 +185,7 @@ export class AdminForthCheckpointSaver extends BaseCheckpointSaver {
             [r.createdAtField]: createdAt,
             [r.checkpointPayloadField]: null,
             [r.metadataPayloadField]: null,
-            [r.writesPayloadField]: await this.serialize([channel, value] satisfies PendingWrite),
+            [r.writesPayloadField]: await this.serialize([channel, value, taskPath ?? ""] satisfies StoredWrite),
             [r.schemaVersionField]: 1,
           });
         } catch (error) {
@@ -234,18 +239,25 @@ export class AdminForthCheckpointSaver extends BaseCheckpointSaver {
       [{ field: r.sequenceField, direction: "asc" }],
     );
 
+    // LangGraph replays a superstep's writes in (task path, task id, index) order, as it applied them live
     const pendingWrites: CheckpointPendingWrite[] = (await Promise.all(
       writesRows.map(async (row: CheckpointRow) => {
         const taskId = String(row[r.taskIdField] ?? "");
-        const write = await this.deserialize<PendingWrite>(row[r.writesPayloadField]);
+        const write = await this.deserialize<StoredWrite>(row[r.writesPayloadField]);
         if (!write) {
           return [];
         }
 
-        const [channel, value] = write;
-        return [[taskId, channel, value] as CheckpointPendingWrite];
+        const [channel, value, taskPath = ""] = write;
+        return [{
+          key: writesSortKey(taskPath, taskId, Number(row[r.sequenceField])),
+          write: [taskId, channel, value] as CheckpointPendingWrite,
+        }];
       }),
-    )).flat();
+    ))
+      .flat()
+      .sort((a, b) => compareWritesSortKeys(a.key, b.key))
+      .map(({ write }) => write);
 
     const parentCheckpointId = checkpointRow[r.parentCheckpointIdField]
       ? String(checkpointRow[r.parentCheckpointIdField])

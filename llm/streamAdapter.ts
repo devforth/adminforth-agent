@@ -55,6 +55,12 @@ type RawStreamEntry =
   | ["updates", Record<string, any>];
 
 function extractBlocks(token: any): any[] {
+  // OpenAI Responses' final response.completed chunk has content [], but its contentBlocks rebuild the whole reasoning
+  // summary from response_metadata.output, which already streamed as deltas. Every delta that carries text or reasoning
+  // has it in content; Anthropic and Gemini contentBlocks are built from content alone.
+  if (Array.isArray(token?.content) && token.content.length === 0) {
+    return [];
+  }
   if (Array.isArray(token?.contentBlocks)) {
     return token.contentBlocks;
   }
@@ -88,6 +94,13 @@ export function parseRawStreamChunk(entry: RawStreamEntry): AgentStreamChunk[] {
     typeof metadata?.langgraph_node === "string" ? metadata.langgraph_node : "";
 
   if (nodeName && !STREAMABLE_NODES.includes(nodeName)) {
+    return [];
+  }
+  // When model_request returns an AIMessage whose id no streamed token carried (token callback without { chunk }, a
+  // middleware that replaces the message, a cached response), @langchain/langgraph >= 1.6.0 emits it again, whole, at
+  // node end. That copy's metadata has name === langgraph_node; model tokens never do (their name is the model's
+  // runName, which is usually unset).
+  if (nodeName && metadata?.name === nodeName) {
     return [];
   }
 

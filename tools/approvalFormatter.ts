@@ -178,8 +178,7 @@ export async function formatApprovalRequest(
         fields: [],
       };
 
-    case "start_custom_bulk_action":
-    case "start_bulk_action": {
+    case "start_custom_bulk_action": {
       const count = Array.isArray(args.recordIds) ? args.recordIds.length : 0;
 
       return {
