@@ -7,6 +7,8 @@ import type { vega as VegaModule } from 'vega-embed';
 const RESOURCE_URL_ATTRS = new Set(['src', 'srcset', 'poster', 'background', 'href', 'xlink:href']);
 // url(), image() and CSS escapes, which could spell them
 const CSS_RESOURCE_RE = /\\|(?:url|image|image-set)\s*\(/i;
+// position could lift a message out of the chat and cover the whole admin
+const CSS_OVERLAY_RE = /position\s*:\s*(?:fixed|absolute|sticky)/i;
 
 export function isLocalUrl(value: string): boolean {
   try {
@@ -21,15 +23,15 @@ export function isLocalUrl(value: string): boolean {
 const purify = DOMPurify();
 purify.addHook('uponSanitizeAttribute', (node, data) => {
   if (data.attrName === 'style') {
-    data.keepAttr = !CSS_RESOURCE_RE.test(data.attrValue);
+    data.keepAttr = !CSS_RESOURCE_RE.test(data.attrValue) && !CSS_OVERLAY_RE.test(data.attrValue);
   } else if (RESOURCE_URL_ATTRS.has(data.attrName) && !(data.attrName === 'href' && node.nodeName.toLowerCase() === 'a')) {
     data.keepAttr = data.attrName !== 'srcset' && isLocalUrl(data.attrValue);
   }
 });
 
 export function sanitizeHtml(html: string): string {
-  // a style element could @import or url() anything
-  return purify.sanitize(html, { FORBID_TAGS: ['style'] });
+  // a style element could @import or url() anything; form controls could fake a login that posts elsewhere
+  return purify.sanitize(html, { FORBID_TAGS: ['style', 'form', 'input', 'textarea', 'select'] });
 }
 
 // a Vega loader which refuses data and image URLs of another origin
