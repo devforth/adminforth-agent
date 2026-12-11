@@ -437,6 +437,20 @@ export const useAgentStore = defineStore('agent', () => {
     isSessionHistoryOpen.value = false;
   }
 
+  // a link in an answer may be written by text planted in records, its URL can carry what the agent read
+  async function confirmExternalLink(url: string) {
+    blockCloseOfChat.value = true;
+    const isConfirmed = await adminforth.confirm({
+      title: t('Leave the admin panel?'),
+      message: `${t('This link from the agent answer leads to another site. Open it only if you trust it:')} ${url}`,
+      yes: t('Open'),
+      no: t('Cancel'),
+      dangerous: true,
+    });
+    blockCloseOfChat.value = false;
+    return isConfirmed;
+  }
+
   function openChat() {
     if (isFullScreen.value) {
       document.body.style.overflow = 'hidden';
@@ -629,6 +643,7 @@ export const useAgentStore = defineStore('agent', () => {
     setSessionHistoryOpen,
     sendMessage,
     submitToolApproval,
+    confirmExternalLink,
     userMessageInput,
     userMessagePlaceholder,
     placeholderMessages,

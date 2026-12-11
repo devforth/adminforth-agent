@@ -7,6 +7,7 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { createMarkdownView, type MarkdownView } from '../markdown/renderMarkdown';
+import { useAgentStore } from '../composables/useAgentStore';
 
 const props = defineProps<{
   content: string;
@@ -15,11 +16,12 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
+const agentStore = useAgentStore();
 const el = ref<HTMLElement>();
 let view: MarkdownView;
 
 onMounted(() => {
-  view = createMarkdownView(el.value!, { copy: t('Copy'), copied: t('Copied') });
+  view = createMarkdownView(el.value!, { copy: t('Copy'), copied: t('Copied') }, agentStore.confirmExternalLink);
   view.update(props.content, props.final);
 });
 

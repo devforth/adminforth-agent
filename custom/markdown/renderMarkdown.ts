@@ -1,9 +1,9 @@
-import DOMPurify from 'dompurify';
 import { Idiomorph } from 'idiomorph';
 import { Marked, type Tokens, type TokenizerAndRendererExtension } from 'marked';
 import remend from 'remend';
 import type { VisualizationSpec } from 'vega-embed';
 import { vegaLiteConfig } from './vegaTheme';
+import { isLocalUrl, localOnlyLoader, sanitizeHtml } from './localOnly';
 import './markdown.css';
 
 // Framework-free markdown of the chat: the whole message is parsed again on every change (marked takes well under a
@@ -100,7 +100,12 @@ function mathExtensions(renderTex: (tex: string, displayMode: boolean) => string
   ];
 }
 
-export function createMarkdownView(el: HTMLElement, labels: MarkdownLabels): MarkdownView {
+// confirmLeave asks the user before a link of another origin opens
+export function createMarkdownView(
+  el: HTMLElement,
+  labels: MarkdownLabels,
+  confirmLeave: (url: string) => Promise<boolean>,
+): MarkdownView {
   let text = '';
   let final = false;
   let rendered = false;
@@ -143,9 +148,14 @@ export function createMarkdownView(el: HTMLElement, labels: MarkdownLabels): Mar
       + `</div>`;
   };
 
+  // an image of another origin would load by itself, a link to it opens only on click
+  const renderImage = ({ href, text: alt }: Tokens.Image) => (
+    isLocalUrl(href) ? false : `<a href="${escapeHtml(href)}">${escapeHtml(alt || href)}</a>`
+  );
+
   const marked = new Marked({
     gfm: true,
-    renderer: { code: renderCode },
+    renderer: { code: renderCode, image: renderImage },
     extensions: mathExtensions(renderTex),
   });
 
@@ -162,7 +172,7 @@ export function createMarkdownView(el: HTMLElement, labels: MarkdownLabels): Mar
     rendered = true;
     vegaSpecs.clear();
     const html = marked.parse(final ? text : remend(text, REMEND_OPTIONS), { async: false });
-    Idiomorph.morph(el, DOMPurify.sanitize(html), { morphStyle: 'innerHTML', callbacks: { beforeNodeMorphed } });
+    Idiomorph.morph(el, sanitizeHtml(html), { morphStyle: 'innerHTML', callbacks: { beforeNodeMorphed } });
     syncCharts();
   }
 
@@ -194,7 +204,7 @@ export function createMarkdownView(el: HTMLElement, labels: MarkdownLabels): Mar
   }
 
   async function embedChart(container: HTMLElement, key: string, spec: Record<string, unknown>) {
-    const { default: embed } = await import('vega-embed');
+    const { default: embed, vega } = await import('vega-embed');
     try {
       // a spec without a width fills the message
       const fullSpec = { width: 'container', autosize: { type: 'fit-x', contains: 'padding' }, ...spec } as VisualizationSpec;
@@ -204,6 +214,7 @@ export function createMarkdownView(el: HTMLElement, labels: MarkdownLabels): Mar
         // read on every render, a theme switch renders the chart again with the tokens of the new theme
         config: vegaLiteConfig(container),
         tooltip: { theme: 'af' },
+        loader: localOnlyLoader(vega),
       });
       if (charts.get(container)?.key === key) {
         charts.get(container)!.result = result;
@@ -225,7 +236,22 @@ export function createMarkdownView(el: HTMLElement, labels: MarkdownLabels): Mar
   });
   themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
+  // links are model output: one of another origin opens in a new tab only after the user confirms it
+  function onLinkClick(event: MouseEvent) {
+    const link = (event.target as Element).closest<HTMLAnchorElement>('a[href]');
+    if (!link || isLocalUrl(link.href) || (event.type === 'auxclick' && event.button !== 1)) {
+      return;
+    }
+    event.preventDefault();
+    void confirmLeave(link.href).then((confirmed) => {
+      if (confirmed) {
+        window.open(link.href, '_blank', 'noopener,noreferrer');
+      }
+    });
+  }
+
   function onClick(event: MouseEvent) {
+    onLinkClick(event);
     const button = (event.target as Element).closest<HTMLButtonElement>('[data-af-md-copy]');
     if (!button) {
       return;
@@ -241,6 +267,7 @@ export function createMarkdownView(el: HTMLElement, labels: MarkdownLabels): Mar
     });
   }
   el.addEventListener('click', onClick);
+  el.addEventListener('auxclick', onLinkClick);
 
   return {
     update(nextText, nextFinal) {
@@ -259,6 +286,7 @@ export function createMarkdownView(el: HTMLElement, labels: MarkdownLabels): Mar
       }
       themeObserver.disconnect();
       el.removeEventListener('click', onClick);
+      el.removeEventListener('auxclick', onLinkClick);
       for (const chart of charts.values()) {
         chart.result?.finalize();
       }
