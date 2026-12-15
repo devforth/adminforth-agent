@@ -467,6 +467,7 @@ export class RunTurnUseCase {
     const textBuffer = new VegaLiteStreamBuffer();
     let fullResponse = "";
     let interrupted = false;
+    let continueOffered = false;
 
     try {
       for await (const chunk of stream) {
@@ -487,6 +488,11 @@ export class RunTurnUseCase {
           continue;
         }
 
+        if (chunk.kind === "continue-offer") {
+          continueOffered = true;
+          continue;
+        }
+
         if (chunk.delta) {
           fullResponse += chunk.delta;
           await textBuffer.push(chunk.delta, emit);
@@ -494,6 +500,10 @@ export class RunTurnUseCase {
       }
 
       await textBuffer.flush(emit);
+      // Sent once, after the whole answer, so the UI puts the button below the text.
+      if (continueOffered) {
+        await emit?.({ type: "continue-offer" });
+      }
       return { text: fullResponse };
     } finally {
       // When the turn is interrupted for HITL approval it will resume, so any steers

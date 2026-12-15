@@ -123,6 +123,8 @@ export type AgentMessage = {
 export type AgentStreamChunk =
   | { kind: "text"; delta: string }
   | { kind: "reasoning"; delta: string }
+  /** The model call budget ran out: the UI offers to continue in the next message. */
+  | { kind: "continue-offer" }
   | {
       kind: "interrupt";
       interrupt: unknown;

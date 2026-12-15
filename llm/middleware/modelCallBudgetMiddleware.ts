@@ -13,10 +13,17 @@ const LAST_CALL_NOTE =
 export function createModelCallBudgetMiddleware(maxModelCalls: number) {
   return createMiddleware({
     name: "ModelCallBudgetMiddleware",
-    stateSchema: z.object({ turnModelCalls: z.number().default(0) }),
+    stateSchema: z.object({
+      turnModelCalls: z.number().default(0),
+      // Read by the stream adapter: the UI offers a "Continue" button under the answer.
+      budgetSpent: z.boolean().default(false),
+    }),
     // Reset at the start, not the end: a failed turn never reaches afterAgent.
-    beforeAgent: () => ({ turnModelCalls: 0 }),
-    afterModel: (state) => ({ turnModelCalls: state.turnModelCalls + 1 }),
+    beforeAgent: () => ({ turnModelCalls: 0, budgetSpent: false }),
+    afterModel: (state) => {
+      const turnModelCalls = state.turnModelCalls + 1;
+      return turnModelCalls >= maxModelCalls ? { turnModelCalls, budgetSpent: true } : { turnModelCalls };
+    },
     wrapModelCall(request, handler) {
       if (request.state.turnModelCalls < maxModelCalls - 1) {
         return handler(request);

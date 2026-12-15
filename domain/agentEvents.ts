@@ -40,6 +40,10 @@ export type AgentEvent =
       targetPath: string;
     }
   | {
+      /** The model call budget ran out: the UI shows a "Continue" button under the answer. */
+      type: "continue-offer";
+    }
+  | {
       type: "transcript";
       text: string;
       language?: string;

@@ -33,6 +33,10 @@
         v-else-if="part.type === 'data-tool-approval'"
         :data="part.data ?? {}"
       />
+      <!-- the agent ran out of steps for this reply: one click sends "Continue" as the next message -->
+      <ContinueOfferRenderer
+        v-else-if="part.type === 'data-continue-offer' && isLastMessageInChat && !agentStore.isTurnActive"
+      />
       <SystemMessageRenderer
         v-else-if="part.type === 'text'"
         :message="part.text"
@@ -83,6 +87,7 @@
   import ProcessingTimeline from './ProcessingTimeline.vue';
   import SystemMessageRenderer from './SystemMessageRenderer.vue';
   import ToolApprovalRenderer from './ToolApprovalRenderer.vue';
+  import ContinueOfferRenderer from './ContinueOfferRenderer.vue';
   import MessageAttachments from './MessageAttachments.vue';
   import { RESERVED_SYSTEM_MESSAGE_CONTENT } from '../composables/agentStore/constants';
   import { useAgentStore } from '../composables/useAgentStore';

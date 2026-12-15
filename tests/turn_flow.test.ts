@@ -218,6 +218,24 @@ describe('RunTurnUseCase.handleTurn', () => {
     expect('messages' in llm.calls[0].input).toBe(true);
   });
 
+  it('emits one continue offer after the final text when the call budget ran out', async () => {
+    const { useCase } = buildUseCase({
+      streamFor: () => streamOf({ kind: 'continue-offer' }, text('Updated 5 games, 7 left.'), { kind: 'continue-offer' }),
+    });
+    const { input, events } = makeInput();
+
+    await useCase.handleTurn(input as any);
+
+    expect(events.map((e) => e.type)).toEqual([
+      'turn-started',
+      'turn-persisted',
+      'text-delta',
+      'continue-offer',
+      'response',
+      'finish',
+    ]);
+  });
+
   it('sends only the user message, passing the system prompt and language out-of-band', async () => {
     // The system prompt must never enter the message history: it used to be prepended
     // as a SystemMessage per turn, which piled up one copy per turn in the checkpoint.

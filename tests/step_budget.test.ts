@@ -5,6 +5,8 @@ import { MemorySaver } from '@langchain/langgraph';
 import { tool } from 'langchain';
 import { z } from 'zod';
 import { AgentRuntime } from '../llm/agentRuntime.js';
+import { adaptRawStream } from '../llm/streamAdapter.js';
+import type { AgentStreamChunk } from '../domain/turnTypes.js';
 import { SteerBuffer } from '../domain/steerBuffer.js';
 import { createSequenceDebugCollector } from '../llm/middleware/sequenceDebug.js';
 
@@ -13,10 +15,17 @@ import { createSequenceDebugCollector } from '../llm/middleware/sequenceDebug.js
 // and no word on which records were already changed. These tests drive the REAL
 // AgentRuntime with a model that calls a tool for as long as it is allowed to.
 
-/** Calls `lookup` on every call, unless the agent binds it with tool_choice "none". */
+/**
+ * Calls `lookup` on every call, unless the agent binds it with tool_choice "none" or it has
+ * already called the tool `toolCallsBeforeAnswer` times.
+ */
 class ToolLoopModel extends BaseChatModel {
   readonly toolChoices: unknown[] = [];
   private boundToolChoice: unknown;
+
+  constructor(private readonly toolCallsBeforeAnswer = Infinity) {
+    super({});
+  }
 
   _llmType() {
     return 'tool-loop';
@@ -34,7 +43,7 @@ class ToolLoopModel extends BaseChatModel {
   async _generate(): Promise<ChatResult> {
     this.toolChoices.push(this.boundToolChoice);
     const message =
-      this.boundToolChoice === 'none'
+      this.boundToolChoice === 'none' || this.toolChoices.length > this.toolCallsBeforeAnswer
         ? new AIMessage({ content: 'Checked 2 records, more are left. Continue?' })
         : new AIMessage({
             content: '',
@@ -50,8 +59,8 @@ const lookup = tool(async () => 'one more record', {
   schema: z.object({}),
 });
 
-function buildRuntime(maxModelCallsPerTurn?: number) {
-  const model = new ToolLoopModel({});
+function buildRuntime(maxModelCallsPerTurn?: number, toolCallsBeforeAnswer?: number) {
+  const model = new ToolLoopModel(toolCallsBeforeAnswer);
   const checkpointer = new MemorySaver();
   const runtime = new AgentRuntime({
     name: 'test-agent',
@@ -85,9 +94,11 @@ function buildRuntime(maxModelCallsPerTurn?: number) {
       },
       observability: { sequenceDebugSink: createSequenceDebugCollector() },
     });
-    for await (const _ of stream as AsyncIterable<unknown>) {
-      // Drain so the graph runs to completion.
+    const chunks: AgentStreamChunk[] = [];
+    for await (const chunk of adaptRawStream(stream as any)) {
+      chunks.push(chunk);
     }
+    return chunks;
   }
 
   return { model, run };
@@ -109,6 +120,22 @@ describe('model call budget per turn', () => {
     await run('continue');
 
     expect(model.toolChoices).toEqual([undefined, undefined, 'none', undefined, undefined, 'none']);
+  });
+
+  it('offers to continue after the answer when the budget runs out', async () => {
+    const { run } = buildRuntime(3);
+
+    const chunks = await run('update all games');
+
+    expect(chunks.map((chunk) => chunk.kind)).toEqual(['text', 'continue-offer']);
+  });
+
+  it('does not offer to continue when the model answers within the budget', async () => {
+    const { run } = buildRuntime(3, 1);
+
+    const chunks = await run('update one game');
+
+    expect(chunks.map((chunk) => chunk.kind)).toEqual(['text']);
   });
 
   it('ends a looping turn with an answer under the default budget, not a recursion error', async () => {

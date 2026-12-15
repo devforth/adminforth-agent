@@ -80,6 +80,13 @@ describe('parseRawStreamChunk', () => {
     ]);
   });
 
+  it('turns a spent model call budget into a continue offer', () => {
+    expect(parseRawStreamChunk([
+      'updates',
+      { 'ModelCallBudgetMiddleware.after_model': { turnModelCalls: 3, budgetSpent: true } },
+    ])).toEqual([{ kind: 'continue-offer' }]);
+  });
+
   it('ignores non-interrupt update entries', () => {
     expect(parseRawStreamChunk(['updates', { someNode: {} }])).toEqual([]);
   });

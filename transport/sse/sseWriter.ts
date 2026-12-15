@@ -148,6 +148,14 @@ function createAgentEventStream(
       });
     },
 
+    continueOffer() {
+      stream.endActiveBlock();
+      stream.send({
+        type: isAiUiMessageStream ? "data-continue-offer" : "continue-offer",
+        data: {},
+      });
+    },
+
     openPage(targetPath: string) {
       stream.send({
         type: isAiUiMessageStream ? "data-open-page" : "open-page",
@@ -317,6 +325,9 @@ export function createSseEventEmitter(
         break;
       case "open-page":
         stream.openPage(event.targetPath);
+        break;
+      case "continue-offer":
+        stream.continueOffer();
         break;
       case "transcript":
         stream.transcript(event.text, event.language);

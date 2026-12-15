@@ -155,6 +155,17 @@ describe('adminforth-agent SSE event emitter', () => {
     expect(parsed[2]).toEqual({ type: 'error', error: 'oops' });
   });
 
+  it('sends a continue offer as a data part after closing the text block', async () => {
+    const res = createFakeRes();
+    const emit = createSseEventEmitter(res as any, { vercelAiUiMessageStream: true });
+
+    await emit({ type: 'turn-started', messageId: 'm1' });
+    await emit({ type: 'text-delta', delta: 'Updated 5 games, 7 left.' });
+    await emit({ type: 'continue-offer' });
+
+    expect(types(res).slice(-2)).toEqual(['text-end', 'data-continue-offer']);
+  });
+
   it('never writes after end() (guards against closed stream)', async () => {
     const res = createFakeRes();
     const emit = createSseEventEmitter(res as any, { vercelAiUiMessageStream: true });

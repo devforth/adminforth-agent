@@ -86,7 +86,9 @@ export function parseRawStreamChunk(entry: RawStreamEntry): AgentStreamChunk[] {
         descriptors: normalizeInterrupts(interrupt),
       }];
     }
-    return [];
+    const budgetSpent = chunk && typeof chunk === "object"
+      && Object.values(chunk).some((update: any) => update?.budgetSpent === true);
+    return budgetSpent ? [{ kind: "continue-offer" }] : [];
   }
 
   const [token, metadata] = chunk as [any, any];

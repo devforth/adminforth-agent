@@ -163,6 +163,11 @@ export function createAgentChatManager({
       return;
     }
 
+    if (dataPart?.type === 'data-continue-offer') {
+      appendDataPart('data-continue-offer', {});
+      return;
+    }
+
     if (dataPart?.type === 'data-open-page' && typeof dataPart.data?.targetPath === 'string') {
       onOpenPage(dataPart.data.targetPath);
       return;
