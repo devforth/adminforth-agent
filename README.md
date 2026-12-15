@@ -394,6 +394,7 @@ That's it — a chat panel now appears in the admin UI.
 | `sessionResource` | `ISessionResource` | ✅ | Field mapping for the sessions resource (see below). |
 | `turnResource` | `ITurnResource` | ✅ | Field mapping for the turns resource. |
 | `maxTokens` | `number` | — | Max generation tokens per model call. Default `1000`. |
+| `maxModelCallsPerTurn` | `number` | — | Max model calls in one reply. The last one runs without tools, so a too-big task ends with a summary of what was done instead of an error. Default `25`. |
 | `systemPrompt` | `string` | — | Extra text appended to the built-in agent system prompt. |
 | `placeholderMessages` | `({ adminUser, headers }) => string[] \| Promise<string[]>` | — | Example prompts preloaded into the chat textarea. Resolved once when the chat UI loads. |
 | `stickByDefault` | `boolean` | — | Whether the chat panel is docked (sticky) by default. Default `false`. |

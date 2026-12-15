@@ -77,6 +77,7 @@ export default class AdminForthAgentPlugin extends AdminForthPlugin {
       attachmentsEnabled: this.turnAttachments.enabled,
       imageAttachmentsLimits: this.imageAttachmentsLimits,
       loadAttachmentAsDataUrl: (filePath) => this.turnAttachments.loadAsDataUrl(filePath),
+      maxModelCallsPerTurn: this.options.maxModelCallsPerTurn,
     });
     const llm = new LangGraphLlm(
       runtime,

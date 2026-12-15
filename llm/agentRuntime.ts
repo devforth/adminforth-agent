@@ -10,6 +10,7 @@ import { createMcpToolsMiddleware } from "./middleware/mcpToolsMiddleware.js";
 import { createSequenceDebugMiddleware, type SequenceDebugCollector } from "./middleware/sequenceDebug.js";
 import { createSteerMiddleware } from "./middleware/steerMiddleware.js";
 import { createAttachmentsMiddleware } from "./middleware/attachmentsMiddleware.js";
+import { createModelCallBudgetMiddleware } from "./middleware/modelCallBudgetMiddleware.js";
 import { createViewImageTool } from "../tools/viewImage.js";
 import type { ImageAttachmentsLimits } from "../domain/imageAttachments.js";
 import type { SteerBuffer } from "../domain/steerBuffer.js";
@@ -52,7 +53,10 @@ export type AgentRuntimeOptions = {
   attachmentsEnabled: boolean;
   imageAttachmentsLimits: ImageAttachmentsLimits;
   loadAttachmentAsDataUrl: (filePath: string) => Promise<string>;
+  maxModelCallsPerTurn?: number;
 };
+
+const DEFAULT_MAX_MODEL_CALLS_PER_TURN = 25;
 
 export class AgentRuntime {
   constructor(private readonly options: AgentRuntimeOptions) {}
@@ -79,12 +83,14 @@ export class AgentRuntime {
             chatSurface: runtime.context.chatSurface,
           }),
       );
+      const maxModelCalls = this.options.maxModelCallsPerTurn ?? DEFAULT_MAX_MODEL_CALLS_PER_TURN;
       const middleware = [
         createSteerMiddleware(this.options.steerBuffer),
         createMcpToolsMiddleware(toolSet.dynamicTools, adminforth),
         createApprovalMiddleware(toolSet),
         createLegacySystemMessagesMiddleware(),
         dynamicPromptMiddleware,
+        createModelCallBudgetMiddleware(maxModelCalls),
         ...(input.models.modelMiddleware ?? []),
         createSequenceDebugMiddleware(sequenceDebugSink),
         summarizationMiddleware({
@@ -114,7 +120,9 @@ export class AgentRuntime {
 
       const stream = await agent.stream(input.input as any, {
         streamMode: ["messages", "updates"],
-        recursionLimit: 100,
+        // The call budget ends the turn; this is only a backstop. A model call takes ~5-6
+        // graph steps (model, tools, middleware hooks), so 10 per call leaves headroom.
+        recursionLimit: maxModelCalls * 10,
         callbacks: [createAgentLlmMetricsLogger()],
         signal: input.context.abortSignal,
         configurable: {

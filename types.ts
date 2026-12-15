@@ -124,6 +124,13 @@ export interface PluginOptions extends PluginsCommonOptions {
   maxTokens?: number;
 
   /**
+   * Max model calls in one reply. The last one runs without tools, so a task too big for one
+   * reply ends with a summary of what was done and an offer to continue, not an error.
+   * Default is 25
+   */
+  maxModelCallsPerTurn?: number;
+
+  /**
    * Optional custom system prompt appended to the built-in agent system prompt.
    */
   systemPrompt?: string;
