@@ -3,7 +3,7 @@ import type { vega as VegaModule } from 'vega-embed';
 
 // Model output can be steered by text planted in records the agent read, so nothing in a message may load a URL of
 // another origin by itself: the URL could carry what the agent read out of the browser without a click.
-// Links stay, they open only on click.
+// HTML links stay, they open only on click.
 const RESOURCE_URL_ATTRS = new Set(['src', 'srcset', 'poster', 'background', 'href', 'xlink:href']);
 // url(), image() and CSS escapes, which could spell them
 const CSS_RESOURCE_RE = /\\|(?:url|image|image-set)\s*\(/i;
@@ -24,7 +24,7 @@ const purify = DOMPurify();
 purify.addHook('uponSanitizeAttribute', (node, data) => {
   if (data.attrName === 'style') {
     data.keepAttr = !CSS_RESOURCE_RE.test(data.attrValue) && !CSS_OVERLAY_RE.test(data.attrValue);
-  } else if (RESOURCE_URL_ATTRS.has(data.attrName) && !(data.attrName === 'href' && node.nodeName.toLowerCase() === 'a')) {
+  } else if (RESOURCE_URL_ATTRS.has(data.attrName) && !(data.attrName === 'href' && node instanceof HTMLAnchorElement)) {
     data.keepAttr = data.attrName !== 'srcset' && isLocalUrl(data.attrValue);
   }
 });
