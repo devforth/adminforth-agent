@@ -1,10 +1,9 @@
-import type { Config } from 'vega-embed';
 import { CHART_COLORS } from '@/afcl/chartUtils';
 
 // charts of the agent follow the AFCL charts of the design system: one categorical palette in fixed order,
 // 2px lines, 4px rounded bar ends, recessive horizontal grid, muted axes, no frame around the plot.
 // Colors come from the --chart-* properties of the chart container, which take them from the theme tokens
-export function vegaLiteConfig(container: HTMLElement): Config {
+export function vegaLiteConfig(container: HTMLElement) {
   const style = getComputedStyle(container);
   const token = (name: string) => style.getPropertyValue(`--chart-${name}`).trim();
   const text = token('text');

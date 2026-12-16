@@ -14,7 +14,7 @@
       ref="chatSurface"
       id="adminforth-agent-chat-surface"
       class="fixed top-0 right-0 z-40 flex h-screen border-l border-lightNavbarBorder bg-lightNavbar dark:border-darkNavbarBorder dark:bg-darkNavbar"
-      :class="[agentStore.isChatOpen ? 'translate-x-0' : 'translate-x-full', !agentStore.isTeleportedToBody && !agentStore.isFullScreen ? 'shadow-popover dark:shadow-darkPopover' : '']"
+      :class="[agentStore.isChatOpen ? 'translate-x-0' : 'translate-x-full', !agentStore.isTeleportedToBody && !agentStore.isFullScreen ? 'shadow-popover dark:shadow-darkPopover' : '', { 'af-agent-dragging-files': isDraggingFiles }]"
       :style="{ width: agentStore.isFullScreen ? '100%' : agentStore.chatWidth + 'rem' }"
       @dragenter="onFileDragEnter"
       @dragover="onFileDragOver"
@@ -153,6 +153,7 @@ const startResize = (e: MouseEvent) => {
 
   document.body.style.userSelect = 'none'
   document.body.style.cursor = 'ew-resize'
+  document.body.classList.add('af-agent-chat-resizing')
 
   document.addEventListener('mousemove', onResize)
   document.addEventListener('mouseup', stopResize)
@@ -167,6 +168,7 @@ const onResize = (e: MouseEvent) => {
 const stopResize = () => {
   document.body.style.userSelect = ''
   document.body.style.cursor = ''
+  document.body.classList.remove('af-agent-chat-resizing')
 
   document.removeEventListener('mousemove', onResize)
   document.removeEventListener('mouseup', stopResize)
