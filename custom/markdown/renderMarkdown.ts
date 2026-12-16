@@ -3,7 +3,7 @@ import { Marked, type Tokens, type TokenizerAndRendererExtension } from 'marked'
 import remend from 'remend';
 import type { VisualizationSpec } from 'vega-embed';
 import { vegaLiteConfig } from './vegaTheme';
-import { isLocalUrl, localOnlyLoader, sanitizeHtml } from './localOnly';
+import { isLocalUrl, localOnlyLoader, localOnlyTooltip, OWN_ATTR, ownSlot, sanitizeMessage, type OwnMarkup } from './localOnly';
 import './markdown.css';
 
 // Framework-free markdown of the chat: the whole message is parsed again on every change (marked takes well under a
@@ -70,7 +70,7 @@ function loadHighlighter(): Promise<void> {
   return highlighterLoad;
 }
 
-function mathExtensions(renderTex: (tex: string, displayMode: boolean) => string): TokenizerAndRendererExtension[] {
+function mathExtensions(renderMath: (tex: string, displayMode: boolean, block: boolean) => string): TokenizerAndRendererExtension[] {
   return [
     {
       name: 'mathBlock',
@@ -82,7 +82,7 @@ function mathExtensions(renderTex: (tex: string, displayMode: boolean) => string
           return { type: 'mathBlock', raw: match[0], text: (match[1] ?? match[2]).trim() };
         }
       },
-      renderer: (token) => `<div class="af-md-math-block">${renderTex(token.text, true)}</div>`,
+      renderer: (token) => renderMath(token.text, true, true),
     },
     {
       name: 'mathInline',
@@ -95,7 +95,7 @@ function mathExtensions(renderTex: (tex: string, displayMode: boolean) => string
           return { type: 'mathInline', raw: match[0], text: (match[1] ?? match[2] ?? match[3] ?? match[4]).trim(), display };
         }
       },
-      renderer: (token) => renderTex(token.text, token.display),
+      renderer: (token) => renderMath(token.text, token.display, false),
     },
   ];
 }
@@ -113,6 +113,8 @@ export function createMarkdownView(
   // the spec of every chart in the last render, by the hash idiomorph compares
   const vegaSpecs = new Map<string, string>();
   const charts = new Map<HTMLElement, { key: string; result: VegaResult | null }>();
+  const own: OwnMarkup[] = [];
+  const toSlot = (tag: OwnMarkup['tag'], html: string) => ownSlot(tag, own.push({ tag, html }) - 1);
 
   const scheduleRender = () => {
     frameId ??= requestAnimationFrame(render);
@@ -126,12 +128,16 @@ export function createMarkdownView(
     return katex.renderToString(tex, { displayMode, throwOnError: false, output: 'htmlAndMathml' });
   };
 
+  const renderMath = (tex: string, displayMode: boolean, block: boolean) => (
+    block ? toSlot('div', `<div class="af-md-math-block">${renderTex(tex, true)}</div>`) : toSlot('span', renderTex(tex, displayMode))
+  );
+
   const renderCode = ({ text: code, lang }: Tokens.Code) => {
     const info = (lang ?? '').trim().split(/\s/, 1)[0];
     if (info.toLowerCase() === 'vega-lite') {
       const key = stringHash(code);
       vegaSpecs.set(key, code);
-      return `<div class="af-md-vega" data-af-md-vega="${key}"></div>`;
+      return toSlot('div', `<div class="af-md-vega" data-af-md-vega="${key}"></div>`);
     }
 
     let highlighted: string | null = null;
@@ -141,11 +147,11 @@ export function createMarkdownView(
     } else {
       loadHighlighter().then(scheduleRender, (error) => console.error('Failed to load the code highlighter', error));
     }
-    return `<div class="af-md-code">`
+    return toSlot('div', `<div class="af-md-code">`
       + `<div class="af-md-code-toolbar"><span class="af-md-code-language">${escapeHtml(info || 'text')}</span>`
       + `<button type="button" class="af-md-code-copy" data-af-md-copy>${escapeHtml(labels.copy)}</button></div>`
       + `<div class="af-md-code-body">${highlighted || `<pre class="af-md-code-plain"><code>${escapeHtml(code)}</code></pre>`}</div>`
-      + `</div>`;
+      + `</div>`);
   };
 
   // an image of another origin would load by itself, a link to it opens only on click
@@ -155,8 +161,12 @@ export function createMarkdownView(
 
   const marked = new Marked({
     gfm: true,
-    renderer: { code: renderCode, image: renderImage },
-    extensions: mathExtensions(renderTex),
+    renderer: {
+      code: renderCode,
+      image: renderImage,
+      checkbox: ({ checked }) => `${toSlot('span', `<input ${checked ? 'checked="" ' : ''}disabled="" type="checkbox">`)} `,
+    },
+    extensions: mathExtensions(renderMath),
   });
 
   // a rendered chart and a copy button showing "Copied" keep their DOM, the new markup has neither
@@ -171,8 +181,9 @@ export function createMarkdownView(
     frameId = null;
     rendered = true;
     vegaSpecs.clear();
+    own.length = 0;
     const html = marked.parse(final ? text : remend(text, REMEND_OPTIONS), { async: false });
-    Idiomorph.morph(el, sanitizeHtml(html), { morphStyle: 'innerHTML', callbacks: { beforeNodeMorphed } });
+    Idiomorph.morph(el, sanitizeMessage(html, own), { morphStyle: 'innerHTML', callbacks: { beforeNodeMorphed } });
     syncCharts();
   }
 
@@ -184,7 +195,7 @@ export function createMarkdownView(
         charts.delete(container);
       }
     }
-    for (const container of el.querySelectorAll<HTMLElement>('[data-af-md-vega]')) {
+    for (const container of el.querySelectorAll<HTMLElement>(`[${OWN_ATTR}] > [data-af-md-vega]`)) {
       const key = container.dataset.afMdVega!;
       const chart = charts.get(container);
       if (chart?.key === key) {
@@ -204,7 +215,7 @@ export function createMarkdownView(
   }
 
   async function embedChart(container: HTMLElement, key: string, spec: Record<string, unknown>) {
-    const { default: embed, vega } = await import('vega-embed');
+    const [{ default: embed, vega }, { formatValue }] = await Promise.all([import('vega-embed'), import('vega-tooltip')]);
     try {
       // vega-embed merges usermeta.embedOptions over the options below, which would let the model pick the loader's request method, headers and body
       const { usermeta: _usermeta, ...chartSpec } = spec;
@@ -215,7 +226,7 @@ export function createMarkdownView(
         renderer: 'svg',
         // read on every render, a theme switch renders the chart again with the tokens of the new theme
         config: vegaLiteConfig(container),
-        tooltip: { theme: 'af' },
+        tooltip: { theme: 'af', formatTooltip: localOnlyTooltip(formatValue) },
         loader: localOnlyLoader(vega),
         // interpret Vega expressions instead of compiling them with new Function, so charts also render under a CSP without 'unsafe-eval'
         ast: true,
@@ -256,7 +267,8 @@ export function createMarkdownView(
 
   function onClick(event: MouseEvent) {
     onLinkClick(event);
-    const button = (event.target as Element).closest<HTMLButtonElement>('[data-af-md-copy]');
+    // a message can fake a code block with hidden text in its pre
+    const button = (event.target as Element).closest<HTMLButtonElement>(`[${OWN_ATTR}] > .af-md-code [data-af-md-copy]`);
     if (!button) {
       return;
     }

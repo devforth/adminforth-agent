@@ -50,6 +50,9 @@ importers:
       vega-embed:
         specifier: ^7.5.0
         version: 7.5.0(vega-lite@6.4.2(vega@6.2.0))(vega@6.2.0)
+      vega-tooltip:
+        specifier: ^1.1.1
+        version: 1.1.1
 
 packages:
 
