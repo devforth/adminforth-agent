@@ -206,8 +206,10 @@ export function createMarkdownView(
   async function embedChart(container: HTMLElement, key: string, spec: Record<string, unknown>) {
     const { default: embed, vega } = await import('vega-embed');
     try {
+      // vega-embed merges usermeta.embedOptions over the options below, which would let the model pick the loader's request method, headers and body
+      const { usermeta: _usermeta, ...chartSpec } = spec;
       // a spec without a width fills the message
-      const fullSpec = { width: 'container', autosize: { type: 'fit-x', contains: 'padding' }, ...spec } as VisualizationSpec;
+      const fullSpec = { width: 'container', autosize: { type: 'fit-x', contains: 'padding' }, ...chartSpec } as VisualizationSpec;
       const result = await embed(container, fullSpec, {
         actions: false,
         renderer: 'svg',
