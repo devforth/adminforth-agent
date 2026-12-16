@@ -163,6 +163,28 @@ export interface PluginOptions extends PluginsCommonOptions {
   stickByDefault?: boolean;
 
   /**
+   * Whether a vega-lite block in an answer renders as a chart in the web chat. When false, the agent is not told about
+   * charts and such a block shows as code. Chat surfaces such as Telegram render charts on their own. Default true.
+   */
+  charts?: boolean;
+
+  /**
+   * Makes the sanitizer of chat messages stricter. It adds to the plugin's own rules, cannot loosen them, and applies
+   * to the HTML of a message, not to the formulas, code blocks and charts the plugin renders itself.
+   */
+  chatSanitize?: {
+    /** Tags removed from messages, for example `['img', 'button']`. */
+    forbidTags?: string[];
+    /** Attributes removed from messages, for example `['style', 'class']`, so that message HTML cannot style itself. */
+    forbidAttributes?: string[];
+    /**
+     * A URL in a link, an image or another URL attribute is removed unless it resolves to this origin and its path,
+     * query and fragment match, for example `/^\/admin\/[^?]*$/` for admin pages without a query.
+     */
+    allowedUrlPattern?: RegExp;
+  };
+
+  /**
    * Optional resource configuration for a persistent LangGraph checkpointer.
    * Falls back to an in-memory MemorySaver when omitted.
    */

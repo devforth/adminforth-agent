@@ -3,6 +3,7 @@ import { Marked, type Tokens, type TokenizerAndRendererExtension } from 'marked'
 import remend from 'remend';
 import type { VisualizationSpec } from 'vega-embed';
 import { vegaLiteConfig } from './vegaTheme';
+import { chatOptions } from './chatOptions';
 import { isLocalUrl, localOnlyLoader, localOnlyTooltip, OWN_ATTR, ownSlot, sanitizeMessage, type OwnMarkup } from './localOnly';
 import './markdown.css';
 
@@ -134,7 +135,7 @@ export function createMarkdownView(
 
   const renderCode = ({ text: code, lang }: Tokens.Code) => {
     const info = (lang ?? '').trim().split(/\s/, 1)[0];
-    if (info.toLowerCase() === 'vega-lite') {
+    if (chatOptions.charts && info.toLowerCase() === 'vega-lite') {
       const key = stringHash(code);
       vegaSpecs.set(key, code);
       return toSlot('div', `<div class="af-md-vega" data-af-md-vega="${key}"></div>`);

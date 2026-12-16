@@ -87,5 +87,5 @@ export function buildAgentSystemPrompt(adminBasePath: string, chartsGuide: strin
     "When the user asks to open or show a page in the AdminForth UI, call navigate_user instead of only sending a link.",
     "Try to call as many tools as possible in parallel in one step.",
     chartsGuide,
-  ].join("\n\n");
+  ].filter(Boolean).join("\n\n");
 }
