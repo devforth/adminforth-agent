@@ -61,6 +61,14 @@ export interface IChatSurfaceMeta {
   hasAudioAdapter: boolean;
   editingEnabled: boolean;
   attachments: IAttachmentsConfig | null;
+  markdown: IMarkdownOptions;
+}
+
+export interface IMarkdownOptions {
+  charts: boolean;
+  forbidTags: string[];
+  forbidAttributes: string[];
+  allowedUrlPattern: { source: string; flags: string } | null;
 }
 
 /** An image in the composer: a new file to upload, or one the edited message already has. */

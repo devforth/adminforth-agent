@@ -1,6 +1,7 @@
 import DOMPurify from 'dompurify';
 import type { vega as VegaModule } from 'vega-embed';
 import type { formatValue as FormatValue } from 'vega-tooltip';
+import { chatOptions } from './chatOptions';
 
 // Model output can be steered by text planted in records the agent read, so nothing in a message may load a URL of
 // another origin by itself: the URL could carry what the agent read out of the browser without a click.
@@ -25,10 +26,25 @@ export interface OwnMarkup {
   html: string;
 }
 
+let urlPattern: RegExp | null | undefined;
+
 export function isLocalUrl(value: string): boolean {
   try {
     const url = new URL(value, location.href);
     return url.protocol === 'data:' || url.protocol === 'blob:' || url.origin === location.origin;
+  } catch {
+    return false;
+  }
+}
+
+function matchesUrlPattern(value: string): boolean {
+  urlPattern ??= chatOptions.allowedUrlPattern && new RegExp(chatOptions.allowedUrlPattern.source, chatOptions.allowedUrlPattern.flags);
+  if (!urlPattern || value.startsWith('#')) {
+    return true;
+  }
+  try {
+    const url = new URL(value, location.href);
+    return url.origin === location.origin && urlPattern.test(url.pathname + url.search + url.hash);
   } catch {
     return false;
   }
@@ -56,7 +72,7 @@ purify.addHook('uponSanitizeAttribute', (node, data) => {
   if (data.attrName === 'style') {
     data.keepAttr = !CSS_RESOURCE_RE.test(data.attrValue) && !CSS_OVERLAY_RE.test(data.attrValue);
   } else if (RESOURCE_URL_ATTRS.has(data.attrName)) {
-    data.keepAttr = data.attrName !== 'srcset'
+    data.keepAttr = data.attrName !== 'srcset' && matchesUrlPattern(data.attrValue)
       && ((data.attrName === 'href' && node instanceof HTMLAnchorElement) || isLocalUrl(data.attrValue));
   } else if (node instanceof SVGElement && !data.attrName.startsWith('aria-') && cssLoadsOtherPage(data.attrValue)) {
     data.keepAttr = false;
@@ -76,7 +92,7 @@ export function ownSlot(tag: 'div' | 'span', index: number): string {
 }
 
 export function sanitizeMessage(html: string, own: OwnMarkup[]): DocumentFragment {
-  const fragment = sanitizeToFragment(html, [...FORBID_TAGS, 'input'], FORBID_ATTR);
+  const fragment = sanitizeToFragment(html, [...FORBID_TAGS, 'input', ...chatOptions.forbidTags], [...FORBID_ATTR, ...chatOptions.forbidAttributes]);
   const filled = new Set<number>();
   for (const slot of fragment.querySelectorAll(`[${OWN_ATTR}]`)) {
     const [key, index] = slot.getAttribute(OWN_ATTR)!.split(':');
@@ -111,7 +127,7 @@ export function localOnlyTooltip(formatValue: typeof FormatValue): typeof Format
   return (value, valueToHtml, maxDepth, baseURL) => {
     const image = value?.image == null ? null : String(value.image);
     return formatValue(
-      image !== null && !isLocalUrl(image) ? { ...value, image: undefined } : value,
+      image !== null && !(isLocalUrl(image) && matchesUrlPattern(image)) ? { ...value, image: undefined } : value,
       valueToHtml,
       maxDepth,
       baseURL,

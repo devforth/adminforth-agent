@@ -84,11 +84,13 @@ import { useAgentTransitions } from './composables/useAgentTransitions';
 import { useCoreStore } from '@/stores/core';
 import type { IChatSurfaceMeta } from './types';
 import { remToPx, getLayoutElements } from './utils';
+import { chatOptions } from './markdown/chatOptions';
 
 const props = defineProps<{
   meta: IChatSurfaceMeta
   adminUser: any
 }>();
+Object.assign(chatOptions, props.meta.markdown);
 
 const chatSurface = useTemplateRef('chatSurface');
 const conversationArea = useTemplateRef('conversationArea');

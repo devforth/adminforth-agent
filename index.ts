@@ -117,6 +117,17 @@ export default class AdminForthAgentPlugin extends AdminForthPlugin {
     if (!this.adminforth.config.customization.globalInjections.header) {
       this.adminforth.config.customization.globalInjections.header = [];
     }
+    const { forbidTags = [], forbidAttributes = [], allowedUrlPattern } = this.options.chatSanitize ?? {};
+    const isStringList = (value: unknown) => Array.isArray(value) && value.every((item) => typeof item === "string");
+    if (!isStringList(forbidTags) || !isStringList(forbidAttributes)) {
+      throw new Error("chatSanitize.forbidTags and chatSanitize.forbidAttributes of AdminForthAgentPlugin must be arrays of strings");
+    }
+    if (allowedUrlPattern !== undefined && !(allowedUrlPattern instanceof RegExp)) {
+      throw new Error("chatSanitize.allowedUrlPattern of AdminForthAgentPlugin must be a RegExp");
+    }
+    if (this.options.charts !== undefined && typeof this.options.charts !== "boolean") {
+      throw new Error("charts of AdminForthAgentPlugin must be a boolean");
+    }
     this.adminforth.config.customization.globalInjections.header.push({
       file: this.componentPath("ChatSurface.vue"),
       meta: {
@@ -127,6 +138,13 @@ export default class AdminForthAgentPlugin extends AdminForthPlugin {
         hasAudioAdapter: Boolean(this.options.audioAdapter),
         editingEnabled: Boolean(this.options.checkpointResource && this.options.turnResource.checkpointIdField),
         attachments: this.turnAttachments.enabled ? getAttachmentsFrontendConfig(this.imageAttachmentsLimits) : null,
+        markdown: {
+          charts: this.options.charts ?? true,
+          forbidTags,
+          forbidAttributes,
+          // without g and y, test() of a RegExp keeps no state between calls
+          allowedUrlPattern: allowedUrlPattern ? { source: allowedUrlPattern.source, flags: allowedUrlPattern.flags.replace(/[gy]/g, '') } : null,
+        },
       }
     });
     if (!this.options.sessionResource) {
@@ -155,7 +173,7 @@ export default class AdminForthAgentPlugin extends AdminForthPlugin {
     this.agentSystemPrompt = appendCustomSystemPrompt(
       buildAgentSystemPrompt(
         adminforth.config.baseUrlSlashed,
-        readFileSync(path.join(this.customFolderPath, CHARTS_GUIDE_FILE), "utf8"),
+        this.options.charts === false ? "" : readFileSync(path.join(this.customFolderPath, CHARTS_GUIDE_FILE), "utf8"),
       ),
       this.options.systemPrompt,
     );

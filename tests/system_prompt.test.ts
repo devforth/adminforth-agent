@@ -102,5 +102,9 @@ describe('adminforth-agent system prompt', () => {
       expect(out).toContain('the runtime approval UI replaces a confirmation in chat');
       expect(out.endsWith('# Charts\n\nCHARTS_GUIDE')).toBe(true);
     });
+
+    it('ends with the last rule when charts are off and the guide is empty', () => {
+      expect(buildAgentSystemPrompt('/admin/', '').endsWith('in one step.')).toBe(true);
+    });
   });
 });
