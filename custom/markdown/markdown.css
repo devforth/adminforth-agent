@@ -12,6 +12,14 @@
   margin-bottom: 0;
 }
 
+.af-md > [data-af-md-own]:first-child > :first-child {
+  margin-top: 0;
+}
+
+.af-md > [data-af-md-own]:last-child > :last-child {
+  margin-bottom: 0;
+}
+
 .af-md p,
 .af-md ul,
 .af-md ol,
@@ -59,12 +67,14 @@
   margin: 0;
 }
 
-.af-md li:has(> input[type="checkbox"]) {
+.af-md li:has(> [data-af-md-own] > input[type="checkbox"]),
+.af-md li:has(> p:first-child > [data-af-md-own]:first-child > input[type="checkbox"]) {
   list-style: none;
   margin-left: -18px;
 }
 
-.af-md li > input[type="checkbox"] {
+.af-md li > [data-af-md-own] > input[type="checkbox"],
+.af-md li > p:first-child > [data-af-md-own]:first-child > input[type="checkbox"] {
   margin: 0 6px 2px 0;
   vertical-align: middle;
   accent-color: theme('colors.lightPrimary');
