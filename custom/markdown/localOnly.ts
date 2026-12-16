@@ -1,6 +1,4 @@
 import DOMPurify from 'dompurify';
-import type { vega as VegaModule } from 'vega-embed';
-import type { formatValue as FormatValue } from 'vega-tooltip';
 import { chatOptions } from './chatOptions';
 
 // Model output can be steered by text planted in records the agent read, so nothing in a message may load a URL of
@@ -106,31 +104,4 @@ export function sanitizeMessage(html: string, own: OwnMarkup[]): DocumentFragmen
     }
   }
   return fragment;
-}
-
-// a Vega loader which refuses data and image URLs of another origin
-export function localOnlyLoader(vega: typeof VegaModule) {
-  const loader = vega.loader();
-  const sanitize = loader.sanitize.bind(loader);
-  loader.sanitize = async (uri, options) => {
-    const result = await sanitize(uri, options);
-    if (!isLocalUrl(result.href)) {
-      throw new Error(`Chart URL of another origin is blocked: ${result.href}`);
-    }
-    return result;
-  };
-  return loader;
-}
-
-// vega-tooltip shows a field named image as an <img>
-export function localOnlyTooltip(formatValue: typeof FormatValue): typeof FormatValue {
-  return (value, valueToHtml, maxDepth, baseURL) => {
-    const image = value?.image == null ? null : String(value.image);
-    return formatValue(
-      image !== null && !(isLocalUrl(image) && matchesUrlPattern(image)) ? { ...value, image: undefined } : value,
-      valueToHtml,
-      maxDepth,
-      baseURL,
-    );
-  };
 }
