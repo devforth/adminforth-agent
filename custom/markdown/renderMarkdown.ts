@@ -4,6 +4,7 @@ import remend from 'remend';
 import type { VisualizationSpec } from 'vega-embed';
 import { vegaLiteConfig } from './vegaTheme';
 import { chatOptions } from './chatOptions';
+import { escapeHtml, rawHtmlAsText } from './rawHtml';
 import { isLocalUrl, localOnlyLoader, localOnlyTooltip, OWN_ATTR, ownSlot, sanitizeMessage, type OwnMarkup } from './localOnly';
 import './markdown.css';
 
@@ -29,8 +30,6 @@ type VegaResult = { finalize: () => void };
 const COPIED_MS = 1500;
 // a link or an image still streaming shows as its text until its URL is complete
 const REMEND_OPTIONS = { linkMode: 'text-only', images: false } as const;
-const HTML_ESCAPE_RE = /[&<>"']/g;
-const HTML_ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 // $$…$$ or \[…\] on lines of their own
 const BLOCK_MATH_RE = /^(?:\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\])[ \t]*(?:\n|$)/;
 const BLOCK_MATH_START_RE = /^(?:\$\$|\\\[)/m;
@@ -42,10 +41,6 @@ let katex: KatexModule | null = null;
 let katexLoad: Promise<void> | null = null;
 let highlighter: HighlightModule | null = null;
 let highlighterLoad: Promise<void> | null = null;
-
-function escapeHtml(text: string): string {
-  return text.replace(HTML_ESCAPE_RE, (char) => HTML_ESCAPES[char]);
-}
 
 function stringHash(text: string): string {
   let hash = 5381;
@@ -168,7 +163,7 @@ export function createMarkdownView(
       checkbox: ({ checked }) => `${toSlot('span', `<input ${checked ? 'checked="" ' : ''}disabled="" type="checkbox">`)} `,
     },
     extensions: chatOptions.math ? mathExtensions(renderMath) : [],
-  });
+  }, rawHtmlAsText);
 
   // a rendered chart and a copy button showing "Copied" keep their DOM, the new markup has neither
   const beforeNodeMorphed = (oldNode: Node, newNode: Node) => !(

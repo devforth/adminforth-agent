@@ -125,7 +125,7 @@ export default class AdminForthAgentPlugin extends AdminForthPlugin {
     if (allowedUrlPattern !== undefined && !(allowedUrlPattern instanceof RegExp)) {
       throw new Error("chatSanitize.allowedUrlPattern of AdminForthAgentPlugin must be a RegExp");
     }
-    for (const name of ["charts", "math"] as const) {
+    for (const name of ["charts", "math", "rawHtml"] as const) {
       if (this.options[name] !== undefined && typeof this.options[name] !== "boolean") {
         throw new Error(`${name} of AdminForthAgentPlugin must be a boolean`);
       }
@@ -143,6 +143,7 @@ export default class AdminForthAgentPlugin extends AdminForthPlugin {
         markdown: {
           charts: this.options.charts ?? true,
           math: this.options.math ?? true,
+          rawHtml: this.options.rawHtml ?? true,
           forbidTags,
           forbidAttributes,
           // without g and y, test() of a RegExp keeps no state between calls
