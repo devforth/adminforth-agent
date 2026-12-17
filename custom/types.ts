@@ -66,6 +66,7 @@ export interface IChatSurfaceMeta {
 
 export interface IMarkdownOptions {
   charts: boolean;
+  math: boolean;
   forbidTags: string[];
   forbidAttributes: string[];
   allowedUrlPattern: { source: string; flags: string } | null;

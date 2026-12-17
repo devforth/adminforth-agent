@@ -169,6 +169,13 @@ export interface PluginOptions extends PluginsCommonOptions {
   charts?: boolean;
 
   /**
+   * Whether TeX between `$`, `$$`, `\(` or `\[` delimiters renders as a formula in the web chat. Formulas render with
+   * KaTeX and bypass the chat sanitizer, so styling commands such as `\color` or `\phantom` in them can hide text.
+   * When false, such text stays plain text and goes through the sanitizer. Default true.
+   */
+  math?: boolean;
+
+  /**
    * Makes the sanitizer of chat messages stricter. It adds to the plugin's own rules, cannot loosen them, and applies
    * to the HTML of a message, not to the formulas, code blocks and charts the plugin renders itself.
    */

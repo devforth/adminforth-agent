@@ -167,7 +167,7 @@ export function createMarkdownView(
       image: renderImage,
       checkbox: ({ checked }) => `${toSlot('span', `<input ${checked ? 'checked="" ' : ''}disabled="" type="checkbox">`)} `,
     },
-    extensions: mathExtensions(renderMath),
+    extensions: chatOptions.math ? mathExtensions(renderMath) : [],
   });
 
   // a rendered chart and a copy button showing "Copied" keep their DOM, the new markup has neither
