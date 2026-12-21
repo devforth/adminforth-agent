@@ -283,7 +283,7 @@ function extractSequenceResponseDebug(message: AIMessage): SequenceDebugModelCal
     cacheWriteInputTokens,
     outputTokens: usageMetadata?.output_tokens ?? 0,
     cachedTokens: cachedInputTokens,
-    estimated: !usageMetadata,
+    estimated: !usageMetadata?.input_tokens || !usageMetadata?.output_tokens,
     responseId:
       (message.response_metadata as OpenAiResponseMetadata | undefined)?.id ??
       null,
