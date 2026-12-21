@@ -24,7 +24,7 @@ import {
 } from "./domain/imageAttachments.js";
 import { ChatSurfaceService } from "./transport/surfaces/chatSurfaceService.js";
 import { RunTurnUseCase } from "./application/runTurnUseCase.js";
-import { createSequenceDebugCollector } from "./llm/middleware/sequenceDebug.js";
+import { createSequenceDebugCollector, type SequenceDebug } from "./llm/middleware/sequenceDebug.js";
 import { LangGraphLlm } from "./llm/langGraphLlm.js";
 import { AgentModelFactory } from "./llm/modelFactory.js";
 import { AgentRuntime } from "./llm/agentRuntime.js";
@@ -94,7 +94,7 @@ export default class AdminForthAgentPlugin extends AdminForthPlugin {
       hasPersistentCheckpointer: Boolean(this.options.checkpointResource),
       turnCheckpointsEnabled: Boolean(this.options.turnResource.checkpointIdField),
       sessionResource: this.options.sessionResource,
-      createDebugSink: createSequenceDebugCollector,
+      createDebugSink: (previousHistory) => createSequenceDebugCollector(previousHistory as SequenceDebug[]),
     });
     this.speechTurnService = new SpeechTurnService(
       this.runTurnUseCase.runAndPersistAgentResponse.bind(this.runTurnUseCase),

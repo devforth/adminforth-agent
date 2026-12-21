@@ -1,5 +1,5 @@
 import { AIMessage } from '@langchain/core/messages';
-import { createSequenceDebugMiddleware, type SequenceDebugModelCallSink } from '../llm/middleware/sequenceDebug.js';
+import { createSequenceDebugCollector, createSequenceDebugMiddleware, type SequenceDebug, type SequenceDebugModelCallSink } from '../llm/middleware/sequenceDebug.js';
 
 // The token counts are a debug metric: they must stay quiet and offline for models js-tiktoken does not know.
 describe('createSequenceDebugMiddleware token counts', () => {
@@ -66,5 +66,18 @@ describe('createSequenceDebugMiddleware token counts', () => {
 
   it('marks local counts as estimated when the provider reports no usage', async () => {
     expect((await run({ modelName: 'claude-sonnet-4-6' }, 'abcdefghi')).estimated).toBe(true);
+  });
+});
+
+describe('createSequenceDebugCollector', () => {
+  it('continues the numbering of a turn that resumes after an approval', () => {
+    const beforeApproval = [{ sequenceId: 1 }, { sequenceId: 2 }] as SequenceDebug[];
+    const collector = createSequenceDebugCollector(beforeApproval);
+
+    collector.handleModelCallStart('prompt');
+    collector.flush();
+
+    expect(collector.getHistory().map((entry) => entry.sequenceId)).toEqual([1, 2, 3]);
+    expect(beforeApproval).toHaveLength(2);
   });
 });

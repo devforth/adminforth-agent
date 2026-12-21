@@ -291,10 +291,10 @@ function extractSequenceResponseDebug(message: AIMessage): SequenceDebugModelCal
   };
 }
 
-export function createSequenceDebugCollector(): SequenceDebugCollector {
-  let nextSequenceId = 1;
+export function createSequenceDebugCollector(previousHistory: SequenceDebug[] = []): SequenceDebugCollector {
+  const history = [...previousHistory];
+  let nextSequenceId = history.length + 1;
   let currentSequenceDebug: PendingSequenceDebug | null = null;
-  const history: SequenceDebug[] = [];
 
   const ensureSequenceDebug = () => {
     if (!currentSequenceDebug) {

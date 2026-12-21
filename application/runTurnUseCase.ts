@@ -127,7 +127,7 @@ export type RunTurnUseCaseDeps = {
   /** Resource config used for the edit ownership check + turn lookups. */
   sessionResource: PluginOptions["sessionResource"];
   /** Factory for the per-turn debug sink; the concrete impl lives in the llm layer. */
-  createDebugSink: () => DebugSink;
+  createDebugSink: (previousHistory?: unknown[]) => DebugSink;
 };
 
 /**
@@ -316,7 +316,6 @@ export class RunTurnUseCase {
   }
 
   private async prepareTurn(input: RunAndPersistAgentResponseInput): Promise<PreparedTurn> {
-    const sequenceDebugSink = this.deps.createDebugSink();
     const mode = this.resolveMode(input.modeName);
     const approvalDecision = getApprovalDecision(input);
     const shouldResume = Boolean(approvalDecision);
@@ -333,6 +332,7 @@ export class RunTurnUseCase {
     let attachments: string[] = [];
     let previousUserMessages: PreviousUserMessage[] = [];
     let initialResponse: string | undefined;
+    let debugHistory: unknown[] = [];
     let resume: PreparedTurn["resume"];
 
     if (shouldResume) {
@@ -348,6 +348,7 @@ export class RunTurnUseCase {
       const resumeState = await this.deps.sessions.getResumeState(input.sessionId);
       turnId = resumeState.turnId;
       initialResponse = resumeState.initialResponse;
+      debugHistory = resumeState.debugHistory;
       resume = { decision: approvalDecision!, interrupts: resumeInterrupts };
     } else {
       // A pending approval leaves the provider thread with a tool call that has no
@@ -380,7 +381,7 @@ export class RunTurnUseCase {
       context: this.buildContext(input, turnId),
       observability: {
         emit: input.emit,
-        sequenceDebugSink,
+        sequenceDebugSink: this.deps.createDebugSink(debugHistory),
       },
       freshPrompt: !shouldResume,
       resume,
