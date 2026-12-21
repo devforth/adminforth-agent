@@ -22,6 +22,7 @@ export class AgentModelFactory {
       model: primaryModelSpec.model,
       summaryModel: summaryModelSpec.model,
       modelMiddleware: primaryModelSpec.middleware,
+      midConversationToolMessage: primaryModelSpec.midConversationToolMessage,
     };
   }
 }

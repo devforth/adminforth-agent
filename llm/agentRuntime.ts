@@ -86,9 +86,9 @@ export class AgentRuntime {
       const maxModelCalls = this.options.maxModelCallsPerTurn ?? DEFAULT_MAX_MODEL_CALLS_PER_TURN;
       const middleware = [
         createSteerMiddleware(this.options.steerBuffer),
-        createMcpToolsMiddleware(toolSet.dynamicTools, adminforth),
-        createApprovalMiddleware(toolSet),
         createLegacySystemMessagesMiddleware(),
+        createMcpToolsMiddleware(toolSet.dynamicTools, adminforth, input.models.midConversationToolMessage),
+        createApprovalMiddleware(toolSet),
         dynamicPromptMiddleware,
         createModelCallBudgetMiddleware(maxModelCalls),
         ...(input.models.modelMiddleware ?? []),

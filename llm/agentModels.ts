@@ -1,4 +1,6 @@
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
+import type { BaseMessage } from "@langchain/core/messages";
+import type { ClientTool } from "@langchain/core/tools";
 import {
   type CompletionAdapter,
 } from "adminforth";
@@ -15,11 +17,13 @@ export type { AgentModeCompletionAdapter, AgentModelPurpose } from "../applicati
 
 export type AgentChatModel = BaseChatModel<any, any>;
 export type AgentMiddleware = ReturnType<typeof createSequenceDebugMiddleware>;
+export type MidConversationToolMessage = (tool: ClientTool) => BaseMessage;
 
 export type AgentTurnModels = {
   model: AgentChatModel;
   summaryModel: AgentChatModel;
   modelMiddleware?: AgentMiddleware[];
+  midConversationToolMessage?: MidConversationToolMessage;
 };
 
 export type AgentRuntimeRunInput = {
@@ -34,6 +38,7 @@ export type AgentRuntimeRunInput = {
 type AgentChatModelSpec = {
   model: AgentChatModel;
   middleware: AgentMiddleware[];
+  midConversationToolMessage?: MidConversationToolMessage;
 };
 
 type PendingLlmRun = {
@@ -60,6 +65,7 @@ async function getAgentChatModelSpec(params: {
   return {
     model: spec.model as AgentChatModel,
     middleware: (spec.middleware ?? []) as AgentMiddleware[],
+    midConversationToolMessage: spec.midConversationToolMessage as MidConversationToolMessage | undefined,
   };
 }
 
