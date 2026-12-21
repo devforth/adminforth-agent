@@ -30,8 +30,10 @@ export type SequenceDebug = {
   textTokens: number;
   uncachedInputTokens: number;
   cachedInputTokens: number;
+  cacheWriteInputTokens: number;
   outputTokens: number;
   cachedTokens: number;
+  estimated: boolean;
   responseId: string | null;
   toolCalls: SequenceDebugToolCall[];
   endedAt: string;
@@ -52,18 +54,12 @@ type SequenceDebugModelCall = {
   textTokens: number;
   uncachedInputTokens: number;
   cachedInputTokens: number;
+  cacheWriteInputTokens: number;
   outputTokens: number;
   cachedTokens: number;
+  estimated: boolean;
   responseId: string | null;
   resultType: SequenceDebugResultType;
-};
-
-type OpenAiUsageMetadata = {
-  input_tokens?: number;
-  output_tokens?: number;
-  input_token_details?: {
-    cache_read?: number;
-  };
 };
 
 type OpenAiResponseMetadata = {
@@ -93,8 +89,10 @@ function createPendingSequenceDebug(sequenceId: number): PendingSequenceDebug {
     textTokens: 0,
     uncachedInputTokens: 0,
     cachedInputTokens: 0,
+    cacheWriteInputTokens: 0,
     outputTokens: 0,
     cachedTokens: 0,
+    estimated: false,
     responseId: null,
     toolCalls: [],
     pendingToolCalls: 0,
@@ -126,8 +124,10 @@ function finalizeSequenceDebug(sequence: PendingSequenceDebug): SequenceDebug {
     textTokens: sequence.textTokens,
     uncachedInputTokens: sequence.uncachedInputTokens,
     cachedInputTokens: sequence.cachedInputTokens,
+    cacheWriteInputTokens: sequence.cacheWriteInputTokens,
     outputTokens: sequence.outputTokens,
     cachedTokens: sequence.cachedTokens,
+    estimated: sequence.estimated,
     responseId: sequence.responseId,
     toolCalls: sequence.toolCalls.map(({ completed: _completed, ...toolCall }) => toolCall),
     endedAt: new Date().toISOString(),
@@ -258,9 +258,10 @@ async function countTokens(model: unknown, content: string) {
 }
 
 function extractSequenceResponseDebug(message: AIMessage): SequenceDebugModelCall {
-  const usageMetadata = message.usage_metadata as OpenAiUsageMetadata | undefined;
+  const usageMetadata = message.usage_metadata;
   const promptTokens = usageMetadata?.input_tokens ?? 0;
   const cachedInputTokens = usageMetadata?.input_token_details?.cache_read ?? 0;
+  const cacheWriteInputTokens = usageMetadata?.input_token_details?.cache_creation ?? 0;
   const blocks = getMessageBlocks(message);
   const reasoning = blocks
     .filter((block: any) => block?.type === "reasoning")
@@ -274,13 +275,15 @@ function extractSequenceResponseDebug(message: AIMessage): SequenceDebugModelCal
   return {
     promptTokens,
     reasoning,
-    reasoningTokens: 0,
+    reasoningTokens: usageMetadata?.output_token_details?.reasoning ?? 0,
     text: textFromBlocks || (typeof message.content === "string" ? message.content : ""),
     textTokens: 0,
-    uncachedInputTokens: Math.max(promptTokens - cachedInputTokens, 0),
+    uncachedInputTokens: Math.max(promptTokens - cachedInputTokens - cacheWriteInputTokens, 0),
     cachedInputTokens,
+    cacheWriteInputTokens,
     outputTokens: usageMetadata?.output_tokens ?? 0,
     cachedTokens: cachedInputTokens,
+    estimated: !usageMetadata,
     responseId:
       (message.response_metadata as OpenAiResponseMetadata | undefined)?.id ??
       null,
@@ -333,8 +336,10 @@ export function createSequenceDebugCollector(): SequenceDebugCollector {
       sequenceDebug.textTokens = params.textTokens;
       sequenceDebug.uncachedInputTokens = params.uncachedInputTokens;
       sequenceDebug.cachedInputTokens = params.cachedInputTokens;
+      sequenceDebug.cacheWriteInputTokens = params.cacheWriteInputTokens;
       sequenceDebug.outputTokens = params.outputTokens;
       sequenceDebug.cachedTokens = params.cachedTokens;
+      sequenceDebug.estimated = params.estimated;
       sequenceDebug.responseId = params.responseId;
       sequenceDebug.resultType = params.resultType;
 
@@ -422,7 +427,7 @@ export function createSequenceDebugMiddleware(
       const debug = extractSequenceResponseDebug(response);
       const [promptTokens, reasoningTokens, textTokens] = await Promise.all([
         debug.promptTokens || countTokens(request.model, prompt),
-        countTokens(request.model, debug.reasoning),
+        debug.reasoningTokens || countTokens(request.model, debug.reasoning),
         countTokens(request.model, debug.text),
       ]);
 
