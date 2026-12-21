@@ -48,7 +48,9 @@ function fakeLlm(
     },
     async detectLanguage(input: any) {
       detectLanguageCalls.push(input);
-      return opts.detectedLanguage ?? null;
+      return (Array.isArray(opts.detectedLanguage)
+        ? opts.detectedLanguage[detectLanguageCalls.length - 1]
+        : opts.detectedLanguage) ?? null;
     },
     async getPendingInterrupts(input: any) {
       getPendingInterruptsCalls.push(input);
@@ -284,6 +286,22 @@ describe('RunTurnUseCase.handleTurn', () => {
     await useCase.handleTurn(makeInput({ prompt: 'now in english' }).input as any);
 
     expect(llm.detectLanguageCalls).toHaveLength(2);
+  });
+
+  it('keeps the last confident language of the session when a message does not reveal one', async () => {
+    const ukrainian = { language: 'Ukrainian', code: 'UK', ambiguous: false };
+    const english = { language: 'English', code: 'EN', ambiguous: false };
+    const { useCase, llm } = buildUseCase({
+      streamFor: () => streamOf(text('ok')),
+      detectedLanguage: [ukrainian, { ...english, ambiguous: true }, null, english],
+    });
+
+    for (const prompt of ['привіт', 'ok', '42', 'now in english']) {
+      await useCase.handleTurn(makeInput({ prompt }).input as any);
+    }
+    await useCase.handleTurn(makeInput({ prompt: '', attachments: [{ filePath: 'a.png', token: 'valid' }] }).input as any);
+
+    expect(llm.calls.map((call) => call.context.userLanguage)).toEqual([ukrainian, ukrainian, ukrainian, english, english]);
   });
 
   it('emits reasoning deltas but excludes reasoning from the persisted response', async () => {

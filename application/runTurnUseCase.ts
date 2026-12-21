@@ -138,7 +138,7 @@ export type RunTurnUseCaseDeps = {
  */
 export class RunTurnUseCase {
   private readonly pendingInterrupts = new Map<string, PendingInterrupt[]>();
-  private readonly lastDetectedLanguage = new Map<string, DetectedLanguage | null>();
+  private readonly lastDetectedLanguage = new Map<string, DetectedLanguage>();
 
   constructor(private readonly deps: RunTurnUseCaseDeps) {}
 
@@ -389,12 +389,9 @@ export class RunTurnUseCase {
   }
 
   private async resolveUserLanguage(prepared: PreparedTurn): Promise<DetectedLanguage | null> {
-    if (!prepared.freshPrompt) {
-      return this.lastDetectedLanguage.get(prepared.sessionId) ?? null;
-    }
-    // an image-only message has no text to detect the language of, the default applies
-    if (!prepared.prompt) {
-      return null;
+    const lastLanguage = this.lastDetectedLanguage.get(prepared.sessionId) ?? null;
+    if (!prepared.freshPrompt || !prepared.prompt) {
+      return lastLanguage;
     }
 
     const detected = await this.deps.llm
@@ -410,6 +407,10 @@ export class RunTurnUseCase {
         logger.warn(`Failed to detect user language: ${getErrorMessage(error)}`);
         return null;
       });
+
+    if (!detected || detected.ambiguous) {
+      return lastLanguage;
+    }
 
     this.lastDetectedLanguage.set(prepared.sessionId, detected);
     return detected;
@@ -511,9 +512,6 @@ export class RunTurnUseCase {
       // done and leftover (unconsumed) steers must not leak into the next turn.
       if (!interrupted) {
         this.deps.steerBuffer.clear(prepared.sessionId);
-        // The detected language is only needed to bridge an interrupt -> resume; once
-        // the turn is done the next one re-detects.
-        this.lastDetectedLanguage.delete(prepared.sessionId);
       }
       if (!this.deps.hasPersistentCheckpointer && !interrupted) {
         this.pendingInterrupts.delete(prepared.sessionId);
