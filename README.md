@@ -461,8 +461,8 @@ approve/reject prompt. The client resolves it via `POST /agent/approval`, and th
 (or, on reject, the model is told the action was declined).
 
 The prompt names the resource and columns by their labels and lists every value the tool
-would write; for `update_record` each field shows its current value next to the new one.
-Values of `masked` and `backendOnly` columns are never shown.
+would write; for `update_record` each field shows its current value next to the new one, if the
+user may see the record. Values of `masked` and `backendOnly` columns are never shown.
 
 Where the pending approval lives depends on your setup: with `checkpointResource` configured
 the LangGraph checkpoint is authoritative, so a resume survives a restart and works across

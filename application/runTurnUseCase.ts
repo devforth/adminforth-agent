@@ -192,12 +192,12 @@ export class RunTurnUseCase {
   }
 
   /** Describe pending tool calls in plain language an admin (not a developer) can act on. */
-  private describeApprovals(interrupts: PendingInterrupt[]): Promise<ApprovalDescription[]> {
+  private describeApprovals(interrupts: PendingInterrupt[], adminUser: AdminUser): Promise<ApprovalDescription[]> {
     const adminforth = this.deps.getAdminforth();
 
     return Promise.all(interrupts
       .flatMap((interrupt) => interrupt.requests)
-      .map((request: ApprovalRequest) => formatApprovalRequest(adminforth, request)));
+      .map((request: ApprovalRequest) => formatApprovalRequest(adminforth, request, adminUser)));
   }
 
   /**
@@ -218,7 +218,7 @@ export class RunTurnUseCase {
     const interrupts = await this.resolvePendingInterrupts(sessionId, this.resolveMode(modeName), adminUser, adminPublicOrigin)
       .catch(() => [] as PendingInterrupt[]);
 
-    return this.describeApprovals(interrupts);
+    return this.describeApprovals(interrupts, adminUser);
   }
 
   private requiresSessionOwnership(input: BaseAgentTurnInput) {
@@ -439,7 +439,7 @@ export class RunTurnUseCase {
       type: "interrupt",
       sessionId: prepared.sessionId,
       interrupt,
-      approvals: await this.describeApprovals(descriptors),
+      approvals: await this.describeApprovals(descriptors, prepared.context.adminUser),
     });
   }
 
