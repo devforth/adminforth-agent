@@ -51,6 +51,7 @@ const agentApprovalBodySchema = z.object({
   decision: z.enum(["approve", "reject"]),
   mode: z.string().nullish(),
   timeZone: z.string().optional(),
+  currentPage: currentPageContextSchema.optional(),
 }).strict();
 
 const agentSteerBodySchema = z.object({
@@ -234,6 +235,7 @@ export function setupCoreEndpoints(ctx: CoreEndpointsContext, server: IHttpServe
         modeName: data.mode,
         approvalDecision: data.decision,
         userTimeZone: data.timeZone ?? 'UTC',
+        currentPage: data.currentPage,
         adminPublicOrigin: getRequestOrigin(headers),
         abortSignal,
         adminUser: adminUser!,

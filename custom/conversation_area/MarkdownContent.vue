@@ -1,5 +1,5 @@
 <template>
-  <div ref="el" class="af-md" />
+  <div ref="el" class="af-md [clip-path:inset(0_-1rem)]" />
 </template>
 
 <script setup lang="ts">

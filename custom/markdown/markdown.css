@@ -160,6 +160,12 @@
   overflow-y: hidden;
 }
 
+.af-md .katex-display,
+.af-md pre {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
 .af-md-math-block .katex-display {
   margin: 0;
 }

@@ -209,7 +209,10 @@ export default class AdminForthAgentPlugin extends AdminForthPlugin {
       getPendingApprovals: (sessionId, adminUser, adminPublicOrigin) =>
         this.runTurnUseCase.getPendingApprovals(sessionId, adminUser, adminPublicOrigin),
       createNewTurn: this.sessionStore.createNewTurn.bind(this.sessionStore),
-      deleteSession: this.sessionStore.deleteSession.bind(this.sessionStore),
+      deleteSession: async (sessionId) => {
+        await this.sessionStore.deleteSession(sessionId);
+        await this.getCheckpointer().deleteThread(sessionId);
+      },
       createSystemTurn: this.sessionStore.createSystemTurn.bind(this.sessionStore),
       appendSteerToCurrentTurn: this.sessionStore.appendSteerToCurrentTurn.bind(this.sessionStore),
       handleChatSurfaceMessage: this.chatSurfaceService.handleMessage.bind(this.chatSurfaceService),

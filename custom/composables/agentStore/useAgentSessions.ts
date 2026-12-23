@@ -321,15 +321,9 @@ export function createAgentSessionManager({
     } catch (error) {
       console.error('Error deleting session', error);
     }
-    if(sessionId === activeSessionId.value) {
-      activeSessionId.value = sessionList.value.length > 0 ? sessionList.value[0].sessionId : null;
-      if (activeSessionId.value) {
-        currentSession.value = sessions.value[activeSessionId.value] || null;
-      } else {
-        currentSession.value = null;
-      }
+    if (!activeSessionId.value) {
+      createPreSession();
     }
-    createPreSession();
   }
 
   async function fetchSessionsList() {

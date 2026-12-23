@@ -63,7 +63,7 @@ export async function connectMcp(mcp: McpPlugin, input: McpConnectionInput): Pro
     tools,
     async callTool(name, args, signal) {
       // The AdminForth MCP server answers every call with a single text block.
-      const { content } = await client.callTool({ name, arguments: args }, { signal });
+      const { content } = await client.callTool({ name, arguments: args }, { signal, timeout: 2 ** 31 - 1 });
       return (content[0] as TextContent).text;
     },
     close: () => client.close(),

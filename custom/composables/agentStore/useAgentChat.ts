@@ -370,6 +370,7 @@ export function createAgentChatManager({
         sessionId,
         decision,
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        currentPage: getCurrentPageContext(),
         mode: activeModeName.value,
       }),
     });
