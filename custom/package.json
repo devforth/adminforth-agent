@@ -24,7 +24,6 @@
     "onnxruntime-web": "1.31.1",
     "remend": "^1.5.1",
     "shiki": "^4.6.0",
-    "vega-embed": "^7.5.0",
     "vega-tooltip": "^1.1.1"
   }
 }

@@ -453,6 +453,26 @@ agent's own system prompt adds the rules of this chat and the guide for Vega-Lit
 Datetimes in `get_resource_data` results come in the user's time zone, which the chat UI sends
 with every message.
 
+## Charts
+
+A `vega-lite` block in an answer renders as a chart. A spec is a program the model wrote, so each chart runs in its own
+sandboxed iframe: an opaque origin without the admin's cookies or access to the page, and a Content-Security-Policy
+that allows no network requests. The chat sends the frame the spec, the theme colors and the page fonts, and shows
+the chart's tooltip and follows its mark links on the frame's behalf (links of this origin only).
+
+- Data has to be inline (`data.values`), which is what the agent is told to do; a `data.url` does not load, and
+  tooltips show no images.
+- Chart text uses the page fonts the chat finds in same-origin stylesheets; a font from a stylesheet of another
+  origin (a CDN) falls back to the next font in the stack.
+- The chat inlines the frame script, so the frame makes no request, and `Cross-Origin-Resource-Policy` or
+  `Cross-Origin-Embedder-Policy` headers do not affect charts. The page's Content-Security-Policy applies inside the
+  frame: a `script-src` without `'unsafe-inline'`, or with hashes or nonces, has to list the script's hash,
+  `CHART_FRAME_RUNTIME_HASH` in `custom/markdown/chartFrameRuntime.ts`. It changes with each runtime build, and the
+  console prints it when a chart does not start.
+- Without `style-src 'unsafe-inline'` charts render with a small margin and the tooltip is not placed at the cursor.
+  `frame-src`, `child-src`, `X-Frame-Options` and `frame-ancestors` do not affect charts.
+- `charts: false` turns charts off.
+
 ## Human-in-the-loop approvals
 
 Tools whose endpoint sets `agent.requiresHumanApproval`, which the MCP server marks with
@@ -524,6 +544,13 @@ pnpm test
 
 A couple of integration-level agent tests (`adminforth_agent_*.test.ts`) still live in the
 monorepo's `tests/jest_tests/` and run from that directory.
+
+The chart frame script in `custom/public/chart-frame/` is built from `chart-frame/runtime.ts`
+with vega, vega-lite and vega-embed. After changing the runtime or the vega versions, rebuild it:
+
+```bash
+pnpm run build:chart-frame
+```
 
 ## About AdminForth
 

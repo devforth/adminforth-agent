@@ -94,7 +94,9 @@ onMounted(() => {
   observer.observe(containerRef.value?.scrollEl, {
     childList: true,
     subtree: true,
-    characterData: true
+    characterData: true,
+    // a chart frame grows by a style change
+    attributeFilter: ['data-af-chart-height'],
   })
 
   if (props.scrollToBottomOnMount) {

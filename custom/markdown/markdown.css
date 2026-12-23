@@ -250,8 +250,17 @@
   --chart-surface: theme('colors.darkCardBackground');
 }
 
-.af-md-vega .vega-embed {
+.af-md-vega-frame {
+  display: block;
   width: 100%;
+  height: 0;
+  border: 0;
+}
+
+/* a frame under the cursor would take the events of a resize drag or a file drop */
+.af-agent-chat-resizing .af-md-vega-frame,
+.af-agent-dragging-files .af-md-vega-frame {
+  pointer-events: none;
 }
 
 /* vega-tooltip appends its element to the body, so the "af" tooltip theme is global */

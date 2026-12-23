@@ -1,11 +1,10 @@
 import { Idiomorph } from 'idiomorph';
 import { Marked, type Tokens, type TokenizerAndRendererExtension } from 'marked';
 import remend from 'remend';
-import type { VisualizationSpec } from 'vega-embed';
-import { vegaLiteConfig } from './vegaTheme';
 import { chatOptions } from './chatOptions';
+import { createChartFrame, type ChartFrame } from './chartFrame';
 import { escapeHtml, rawHtmlAsText } from './rawHtml';
-import { isLocalUrl, localOnlyLoader, localOnlyTooltip, OWN_ATTR, ownSlot, sanitizeMessage, type OwnMarkup } from './localOnly';
+import { isLocalUrl, OWN_ATTR, ownSlot, sanitizeMessage, type OwnMarkup } from './localOnly';
 import './markdown.css';
 
 // Framework-free markdown of the chat: the whole message is parsed again on every change (marked takes well under a
@@ -25,7 +24,6 @@ export interface MarkdownView {
 
 type KatexModule = typeof import('katex').default;
 type HighlightModule = typeof import('./highlightCode');
-type VegaResult = { finalize: () => void };
 
 const COPIED_MS = 1500;
 // a link or an image still streaming shows as its text until its URL is complete
@@ -108,7 +106,7 @@ export function createMarkdownView(
   let frameId: number | null = null;
   // the spec of every chart in the last render, by the hash idiomorph compares
   const vegaSpecs = new Map<string, string>();
-  const charts = new Map<HTMLElement, { key: string; result: VegaResult | null }>();
+  const charts = new Map<HTMLElement, { key: string; frame: ChartFrame }>();
   const own: OwnMarkup[] = [];
   const toSlot = (tag: OwnMarkup['tag'], html: string) => ownSlot(tag, own.push({ tag, html }) - 1);
 
@@ -187,7 +185,7 @@ export function createMarkdownView(
   function syncCharts() {
     for (const [container, chart] of charts) {
       if (!container.isConnected) {
-        chart.result?.finalize();
+        chart.frame.finalize();
         charts.delete(container);
       }
     }
@@ -197,7 +195,7 @@ export function createMarkdownView(
       if (chart?.key === key) {
         continue;
       }
-      chart?.result?.finalize();
+      chart?.frame.finalize();
       charts.delete(container);
       let spec: Record<string, unknown>;
       try {
@@ -205,45 +203,16 @@ export function createMarkdownView(
       } catch {
         continue;
       }
-      charts.set(container, { key, result: null });
-      void embedChart(container, key, spec);
-    }
-  }
-
-  async function embedChart(container: HTMLElement, key: string, spec: Record<string, unknown>) {
-    const [{ default: embed, vega }, { formatValue }] = await Promise.all([import('vega-embed'), import('vega-tooltip')]);
-    try {
-      // vega-embed merges usermeta.embedOptions over the options below, which would let the model pick the loader's request method, headers and body
-      const { usermeta: _usermeta, ...chartSpec } = spec;
       // a spec without a width fills the message
-      const fullSpec = { width: 'container', autosize: { type: 'fit-x', contains: 'padding' }, ...chartSpec } as VisualizationSpec;
-      const result = await embed(container, fullSpec, {
-        actions: false,
-        renderer: 'svg',
-        // read on every render, a theme switch renders the chart again with the tokens of the new theme
-        config: vegaLiteConfig(container),
-        tooltip: { theme: 'af', formatTooltip: localOnlyTooltip(formatValue) },
-        loader: localOnlyLoader(vega),
-        // interpret Vega expressions instead of compiling them with new Function, so charts also render under a CSP without 'unsafe-eval'
-        ast: true,
-      });
-      if (charts.get(container)?.key === key) {
-        charts.get(container)!.result = result;
-      } else {
-        result.finalize();
-      }
-    } catch (error) {
-      console.error('Failed to render Vega-Lite block', error);
+      const frame = createChartFrame(container, { width: 'container', autosize: { type: 'fit-x', contains: 'padding' }, ...spec });
+      charts.set(container, { key, frame });
     }
   }
 
   const themeObserver = new MutationObserver(() => {
-    for (const [container, chart] of charts) {
-      chart.result?.finalize();
-      charts.delete(container);
-      container.replaceChildren();
+    for (const chart of charts.values()) {
+      chart.frame.update();
     }
-    syncCharts();
   });
   themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
@@ -300,7 +269,7 @@ export function createMarkdownView(
       el.removeEventListener('click', onClick);
       el.removeEventListener('auxclick', onLinkClick);
       for (const chart of charts.values()) {
-        chart.result?.finalize();
+        chart.frame.finalize();
       }
       charts.clear();
     },

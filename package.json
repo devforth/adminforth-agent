@@ -22,7 +22,8 @@
   },
   "scripts": {
     "build": "tsc && rsync -av --exclude 'node_modules' custom dist/",
-    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand"
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand",
+    "build:chart-frame": "node scripts/build-chart-frame.mjs"
   },
   "keywords": [
     "adminforth",
@@ -41,12 +42,16 @@
     "@types/jest": "^30.0.0",
     "@types/node": "^22.20.7",
     "adminforth": "^4.28.3",
+    "esbuild": "^0.28.2",
     "jest": "^30.5.2",
     "marked": "^18.4.0",
     "semantic-release": "^25.0.9",
     "semantic-release-slack-bot": "^4.0.2",
     "ts-jest": "^29.4.15",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "vega": "6.2.0",
+    "vega-embed": "7.5.0",
+    "vega-lite": "6.4.2"
   },
   "dependencies": {
     "@langchain/core": "~1.5.6",
