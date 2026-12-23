@@ -1,4 +1,4 @@
-import { logger, type AdminForthResource, type IAdminForth } from "adminforth";
+import { logger, type AdminForthResource, type AdminUser, type IAdminForth } from "adminforth";
 import { getErrorMessage } from "../shared/errors.js";
 
 /** One tool call awaiting approval, normalized out of the provider interrupt payload. */
@@ -82,7 +82,7 @@ function formatValue(value: unknown, column?: any): string {
 /**
  * The record payload as labelled values in the resource's own wording. Every field is
  * listed: the admin approves exactly what will be written. With `oldRecord` each value is
- * paired with the one it replaces.
+ * paired with the one it replaces, except in columns the user may not read, which it lacks.
  */
 function describeFields(
   record: unknown,
@@ -102,27 +102,30 @@ function describeFields(
 
       return {
         label: column?.label || humanize(name),
-        from: oldRecord ? formatValue(oldRecord[name], column) : undefined,
+        from: oldRecord && name in oldRecord ? formatValue(oldRecord[name], column) : undefined,
         to: formatValue(value, column),
       };
     });
 }
 
 /**
- * The stored record an update would change, read the same way the update endpoint reads it.
- * The preview must never block the approval prompt, so a failed read only drops the old values.
+ * The stored record an update would change, as the user may see it on its show page.
+ * The preview must never block the approval prompt, so a failed or denied read only drops the old values.
  */
 async function loadRecord(
   adminforth: IAdminForth,
   resource: AdminForthResource | undefined,
   recordId: unknown,
+  adminUser: AdminUser,
 ): Promise<Record<string, unknown> | undefined> {
-  if (!resource) {
+  if (!resource || resource.options?.agent?.hiddenFromAgents) {
     return undefined;
   }
 
   try {
-    return await adminforth.connectors[resource.dataSource].getRecordByPrimaryKey(resource, String(recordId)) ?? undefined;
+    return await adminforth.resource(resource.resourceId)
+      .asUser(adminUser, { meta: { requestBody: null, pk: recordId } })
+      .get(adminforth.connectors[resource.dataSource].getPrimaryKeyFilters!(resource, recordId)) ?? undefined;
   } catch (error) {
     logger.warn(`Approval preview: failed to read record ${String(recordId)} of "${resource.resourceId}": ${getErrorMessage(error)}`);
     return undefined;
@@ -148,6 +151,7 @@ function actionLabel(resource: AdminForthResource | undefined, actionId: unknown
 export async function formatApprovalRequest(
   adminforth: IAdminForth,
   request: ApprovalRequest,
+  adminUser: AdminUser,
 ): Promise<ApprovalDescription> {
   const { args, toolName } = request;
   const resource = findResource(adminforth, args.resourceId);
@@ -163,7 +167,7 @@ export async function formatApprovalRequest(
     case "update_record":
       return {
         summary: `Update record with id:${formatValue(args.recordId)} in ${label}`,
-        fields: describeFields(args.record, resource, await loadRecord(adminforth, resource, args.recordId)),
+        fields: describeFields(args.record, resource, await loadRecord(adminforth, resource, args.recordId, adminUser)),
       };
 
     case "delete_record":

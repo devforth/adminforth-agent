@@ -127,7 +127,7 @@ export type RunTurnUseCaseDeps = {
   /** Resource config used for the edit ownership check + turn lookups. */
   sessionResource: PluginOptions["sessionResource"];
   /** Factory for the per-turn debug sink; the concrete impl lives in the llm layer. */
-  createDebugSink: () => DebugSink;
+  createDebugSink: (previousHistory?: unknown[]) => DebugSink;
 };
 
 /**
@@ -138,7 +138,7 @@ export type RunTurnUseCaseDeps = {
  */
 export class RunTurnUseCase {
   private readonly pendingInterrupts = new Map<string, PendingInterrupt[]>();
-  private readonly lastDetectedLanguage = new Map<string, DetectedLanguage | null>();
+  private readonly lastDetectedLanguage = new Map<string, DetectedLanguage>();
 
   constructor(private readonly deps: RunTurnUseCaseDeps) {}
 
@@ -192,12 +192,12 @@ export class RunTurnUseCase {
   }
 
   /** Describe pending tool calls in plain language an admin (not a developer) can act on. */
-  private describeApprovals(interrupts: PendingInterrupt[]): Promise<ApprovalDescription[]> {
+  private describeApprovals(interrupts: PendingInterrupt[], adminUser: AdminUser): Promise<ApprovalDescription[]> {
     const adminforth = this.deps.getAdminforth();
 
     return Promise.all(interrupts
       .flatMap((interrupt) => interrupt.requests)
-      .map((request: ApprovalRequest) => formatApprovalRequest(adminforth, request)));
+      .map((request: ApprovalRequest) => formatApprovalRequest(adminforth, request, adminUser)));
   }
 
   /**
@@ -218,7 +218,7 @@ export class RunTurnUseCase {
     const interrupts = await this.resolvePendingInterrupts(sessionId, this.resolveMode(modeName), adminUser, adminPublicOrigin)
       .catch(() => [] as PendingInterrupt[]);
 
-    return this.describeApprovals(interrupts);
+    return this.describeApprovals(interrupts, adminUser);
   }
 
   private requiresSessionOwnership(input: BaseAgentTurnInput) {
@@ -316,7 +316,6 @@ export class RunTurnUseCase {
   }
 
   private async prepareTurn(input: RunAndPersistAgentResponseInput): Promise<PreparedTurn> {
-    const sequenceDebugSink = this.deps.createDebugSink();
     const mode = this.resolveMode(input.modeName);
     const approvalDecision = getApprovalDecision(input);
     const shouldResume = Boolean(approvalDecision);
@@ -333,6 +332,7 @@ export class RunTurnUseCase {
     let attachments: string[] = [];
     let previousUserMessages: PreviousUserMessage[] = [];
     let initialResponse: string | undefined;
+    let debugHistory: unknown[] = [];
     let resume: PreparedTurn["resume"];
 
     if (shouldResume) {
@@ -348,6 +348,7 @@ export class RunTurnUseCase {
       const resumeState = await this.deps.sessions.getResumeState(input.sessionId);
       turnId = resumeState.turnId;
       initialResponse = resumeState.initialResponse;
+      debugHistory = resumeState.debugHistory;
       resume = { decision: approvalDecision!, interrupts: resumeInterrupts };
     } else {
       // A pending approval leaves the provider thread with a tool call that has no
@@ -380,7 +381,7 @@ export class RunTurnUseCase {
       context: this.buildContext(input, turnId),
       observability: {
         emit: input.emit,
-        sequenceDebugSink,
+        sequenceDebugSink: this.deps.createDebugSink(debugHistory),
       },
       freshPrompt: !shouldResume,
       resume,
@@ -389,12 +390,9 @@ export class RunTurnUseCase {
   }
 
   private async resolveUserLanguage(prepared: PreparedTurn): Promise<DetectedLanguage | null> {
-    if (!prepared.freshPrompt) {
-      return this.lastDetectedLanguage.get(prepared.sessionId) ?? null;
-    }
-    // an image-only message has no text to detect the language of, the default applies
-    if (!prepared.prompt) {
-      return null;
+    const lastLanguage = this.lastDetectedLanguage.get(prepared.sessionId) ?? null;
+    if (!prepared.freshPrompt || !prepared.prompt) {
+      return lastLanguage;
     }
 
     const detected = await this.deps.llm
@@ -410,6 +408,10 @@ export class RunTurnUseCase {
         logger.warn(`Failed to detect user language: ${getErrorMessage(error)}`);
         return null;
       });
+
+    if (!detected || detected.ambiguous) {
+      return lastLanguage;
+    }
 
     this.lastDetectedLanguage.set(prepared.sessionId, detected);
     return detected;
@@ -437,7 +439,7 @@ export class RunTurnUseCase {
       type: "interrupt",
       sessionId: prepared.sessionId,
       interrupt,
-      approvals: await this.describeApprovals(descriptors),
+      approvals: await this.describeApprovals(descriptors, prepared.context.adminUser),
     });
   }
 
@@ -511,9 +513,6 @@ export class RunTurnUseCase {
       // done and leftover (unconsumed) steers must not leak into the next turn.
       if (!interrupted) {
         this.deps.steerBuffer.clear(prepared.sessionId);
-        // The detected language is only needed to bridge an interrupt -> resume; once
-        // the turn is done the next one re-detects.
-        this.lastDetectedLanguage.delete(prepared.sessionId);
       }
       if (!this.deps.hasPersistentCheckpointer && !interrupted) {
         this.pendingInterrupts.delete(prepared.sessionId);

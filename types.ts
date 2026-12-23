@@ -169,6 +169,22 @@ export interface PluginOptions extends PluginsCommonOptions {
   charts?: boolean;
 
   /**
+   * Whether TeX between `$`, `$$`, `\(` or `\[` delimiters renders as a formula in the web chat. Formulas render with
+   * KaTeX and bypass the chat sanitizer, so styling commands such as `\color` or `\phantom` in them can hide text.
+   * When false, such text stays plain text and goes through the sanitizer. Default true.
+   */
+  math?: boolean;
+
+  /**
+   * Whether HTML that the model writes in an answer renders as HTML in the web chat. Message HTML can hide text that
+   * is still copied with a selection, for example inside `<svg>` or `<font>`. When false, HTML tags and comments in an
+   * answer show as text, except a bare `<br>`, `<br/>` or `<br />` without attributes, which still breaks the line,
+   * for example inside a table cell. Markdown formatting, code blocks, formulas and charts are not affected, and the
+   * chat sanitizer applies either way. Default true.
+   */
+  rawHtml?: boolean;
+
+  /**
    * Makes the sanitizer of chat messages stricter. It adds to the plugin's own rules, cannot loosen them, and applies
    * to the HTML of a message, not to the formulas, code blocks and charts the plugin renders itself.
    */

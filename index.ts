@@ -24,7 +24,7 @@ import {
 } from "./domain/imageAttachments.js";
 import { ChatSurfaceService } from "./transport/surfaces/chatSurfaceService.js";
 import { RunTurnUseCase } from "./application/runTurnUseCase.js";
-import { createSequenceDebugCollector } from "./llm/middleware/sequenceDebug.js";
+import { createSequenceDebugCollector, type SequenceDebug } from "./llm/middleware/sequenceDebug.js";
 import { LangGraphLlm } from "./llm/langGraphLlm.js";
 import { AgentModelFactory } from "./llm/modelFactory.js";
 import { AgentRuntime } from "./llm/agentRuntime.js";
@@ -94,7 +94,7 @@ export default class AdminForthAgentPlugin extends AdminForthPlugin {
       hasPersistentCheckpointer: Boolean(this.options.checkpointResource),
       turnCheckpointsEnabled: Boolean(this.options.turnResource.checkpointIdField),
       sessionResource: this.options.sessionResource,
-      createDebugSink: createSequenceDebugCollector,
+      createDebugSink: (previousHistory) => createSequenceDebugCollector(previousHistory as SequenceDebug[]),
     });
     this.speechTurnService = new SpeechTurnService(
       this.runTurnUseCase.runAndPersistAgentResponse.bind(this.runTurnUseCase),
@@ -125,8 +125,10 @@ export default class AdminForthAgentPlugin extends AdminForthPlugin {
     if (allowedUrlPattern !== undefined && !(allowedUrlPattern instanceof RegExp)) {
       throw new Error("chatSanitize.allowedUrlPattern of AdminForthAgentPlugin must be a RegExp");
     }
-    if (this.options.charts !== undefined && typeof this.options.charts !== "boolean") {
-      throw new Error("charts of AdminForthAgentPlugin must be a boolean");
+    for (const name of ["charts", "math", "rawHtml"] as const) {
+      if (this.options[name] !== undefined && typeof this.options[name] !== "boolean") {
+        throw new Error(`${name} of AdminForthAgentPlugin must be a boolean`);
+      }
     }
     this.adminforth.config.customization.globalInjections.header.push({
       file: this.componentPath("ChatSurface.vue"),
@@ -140,6 +142,8 @@ export default class AdminForthAgentPlugin extends AdminForthPlugin {
         attachments: this.turnAttachments.enabled ? getAttachmentsFrontendConfig(this.imageAttachmentsLimits) : null,
         markdown: {
           charts: this.options.charts ?? true,
+          math: this.options.math ?? true,
+          rawHtml: this.options.rawHtml ?? true,
           forbidTags,
           forbidAttributes,
           // without g and y, test() of a RegExp keeps no state between calls

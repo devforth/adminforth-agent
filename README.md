@@ -399,6 +399,8 @@ That's it — a chat panel now appears in the admin UI.
 | `placeholderMessages` | `({ adminUser, headers }) => string[] \| Promise<string[]>` | — | Example prompts preloaded into the chat textarea. Resolved once when the chat UI loads. |
 | `stickByDefault` | `boolean` | — | Whether the chat panel is docked (sticky) by default. Default `false`. |
 | `charts` | `boolean` | — | Whether a `vega-lite` block in an answer renders as a chart in the web chat. When `false`, the agent is not told about charts and such a block shows as code. Chat surfaces such as Telegram render charts on their own. Default `true`. |
+| `math` | `boolean` | — | Whether TeX between `$`, `$$`, `\(` or `\[` delimiters renders as a formula in the web chat. Formulas render with KaTeX and bypass the chat sanitizer, so styling commands such as `\color` or `\phantom` in them can hide text. When `false`, such text stays plain text and goes through the sanitizer. Default `true`. |
+| `rawHtml` | `boolean` | — | Whether HTML that the model writes in an answer renders as HTML in the web chat. Message HTML can hide text that is still copied with a selection, for example inside `<svg>` or `<font>`. When `false`, HTML tags and comments in an answer show as text, except a bare `<br>`, `<br/>` or `<br />` without attributes, which still breaks the line, for example inside a table cell. Markdown formatting, code blocks, formulas and charts are not affected, and the chat sanitizer applies either way. Default `true`. |
 | `chatSanitize` | `{ forbidTags?: string[]; forbidAttributes?: string[]; allowedUrlPattern?: RegExp }` | — | Makes the sanitizer of chat messages stricter, on top of the plugin's own rules, which it cannot loosen. It applies to the HTML of a message, not to the formulas, code blocks and charts the plugin renders itself. `forbidTags` and `forbidAttributes` are removed from messages, e.g. `forbidAttributes: ['style', 'class']` so that message HTML cannot style itself. With `allowedUrlPattern`, a URL in a link, an image or another URL attribute is removed unless it resolves to this origin and its path, query and fragment match, e.g. `/^\/admin\/[^?]*$/` for admin pages without a query. |
 | `checkpointResource` | `ICheckpointResource` | — | Field mapping enabling the persistent LangGraph checkpointer. Falls back to in-memory `MemorySaver` when omitted. |
 | `audioAdapter` | `AudioAdapter` | — | Enables voice input/output (speech-to-text and text-to-speech). |
@@ -479,8 +481,8 @@ approve/reject prompt. The client resolves it via `POST /agent/approval`, and th
 (or, on reject, the model is told the action was declined).
 
 The prompt names the resource and columns by their labels and lists every value the tool
-would write; for `update_record` each field shows its current value next to the new one.
-Values of `masked` and `backendOnly` columns are never shown.
+would write; for `update_record` each field shows its current value next to the new one, if the
+user may see the record. Values of `masked` and `backendOnly` columns are never shown.
 
 Where the pending approval lives depends on your setup: with `checkpointResource` configured
 the LangGraph checkpoint is authoritative, so a resume survives a restart and works across

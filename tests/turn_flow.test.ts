@@ -48,7 +48,9 @@ function fakeLlm(
     },
     async detectLanguage(input: any) {
       detectLanguageCalls.push(input);
-      return opts.detectedLanguage ?? null;
+      return (Array.isArray(opts.detectedLanguage)
+        ? opts.detectedLanguage[detectLanguageCalls.length - 1]
+        : opts.detectedLanguage) ?? null;
     },
     async getPendingInterrupts(input: any) {
       getPendingInterruptsCalls.push(input);
@@ -67,7 +69,7 @@ function fakeLlm(
   };
 }
 
-function fakeSessions(opts: { initialResponse?: string; agentTurns?: any[] } = {}) {
+function fakeSessions(opts: { initialResponse?: string; debugHistory?: unknown[]; agentTurns?: any[] } = {}) {
   const calls = {
     createNewTurn: [] as any[],
     touchSession: [] as string[],
@@ -89,7 +91,7 @@ function fakeSessions(opts: { initialResponse?: string; agentTurns?: any[] } = {
     },
     async getResumeState() {
       calls.getResumeState += 1;
-      return { turnId: 'turn-1', initialResponse: opts.initialResponse ?? '' };
+      return { turnId: 'turn-1', initialResponse: opts.initialResponse ?? '', debugHistory: opts.debugHistory ?? [] };
     },
     async saveTurnResponse(payload: any) {
       calls.saveTurnResponse.push(payload);
@@ -126,6 +128,7 @@ const SESSION_RESOURCE = {
 function buildUseCase(opts: {
   streamFor?: (call: number, input: any) => AsyncIterable<AgentStreamChunk>;
   initialResponse?: string;
+  debugHistory?: unknown[];
   pendingInterrupts?: PendingInterrupt[];
   pendingInterruptsError?: Error;
   hasPersistentCheckpointer?: boolean;
@@ -142,7 +145,7 @@ function buildUseCase(opts: {
     latestCheckpointId: opts.latestCheckpointId,
     detectedLanguage: opts.detectedLanguage,
   });
-  const sessions = fakeSessions({ initialResponse: opts.initialResponse, agentTurns: opts.agentTurns });
+  const sessions = fakeSessions({ initialResponse: opts.initialResponse, debugHistory: opts.debugHistory, agentTurns: opts.agentTurns });
   const steerBuffer = new SteerBuffer();
   const getAdminforth = () => ({
     config: { auth: { usernameField: 'email' }, baseUrlSlashed: '/admin/' },
@@ -165,7 +168,7 @@ function buildUseCase(opts: {
     hasPersistentCheckpointer: opts.hasPersistentCheckpointer ?? false,
     turnCheckpointsEnabled: opts.turnCheckpointsEnabled ?? false,
     sessionResource: SESSION_RESOURCE,
-    createDebugSink: () => ({ flush() {}, getHistory: () => [] }),
+    createDebugSink: (previousHistory = []) => ({ flush() {}, getHistory: () => previousHistory }),
   });
   return { useCase, llm, sessions, steerBuffer };
 }
@@ -286,6 +289,22 @@ describe('RunTurnUseCase.handleTurn', () => {
     expect(llm.detectLanguageCalls).toHaveLength(2);
   });
 
+  it('keeps the last confident language of the session when a message does not reveal one', async () => {
+    const ukrainian = { language: 'Ukrainian', code: 'UK', ambiguous: false };
+    const english = { language: 'English', code: 'EN', ambiguous: false };
+    const { useCase, llm } = buildUseCase({
+      streamFor: () => streamOf(text('ok')),
+      detectedLanguage: [ukrainian, { ...english, ambiguous: true }, null, english],
+    });
+
+    for (const prompt of ['привіт', 'ok', '42', 'now in english']) {
+      await useCase.handleTurn(makeInput({ prompt }).input as any);
+    }
+    await useCase.handleTurn(makeInput({ prompt: '', attachments: [{ filePath: 'a.png', token: 'valid' }] }).input as any);
+
+    expect(llm.calls.map((call) => call.context.userLanguage)).toEqual([ukrainian, ukrainian, ukrainian, english, english]);
+  });
+
   it('emits reasoning deltas but excludes reasoning from the persisted response', async () => {
     const { useCase, sessions } = buildUseCase({
       streamFor: () => streamOf(reasoning('thinking...'), text('Answer')),
@@ -362,6 +381,20 @@ describe('RunTurnUseCase.handleTurn', () => {
     // initialResponse ('prev ') is prepended to the resumed streamed text.
     expect(result.text).toBe('prev Done');
     expect(second.events.find((e) => e.type === 'response').text).toBe('prev Done');
+  });
+
+  it('keeps the debug entries saved before the approval when the turn resumes', async () => {
+    const debugHistory = [{ sequenceId: 1 }, { sequenceId: 2 }];
+    const { useCase, sessions } = buildUseCase({
+      debugHistory,
+      pendingInterrupts: [{ id: 'int-1', count: 1, requests: [] }],
+      hasPersistentCheckpointer: true,
+      streamFor: () => streamOf(text('Done')),
+    });
+
+    await useCase.handleTurn(makeInput({ prompt: '', approvalDecision: 'approve' }).input as any);
+
+    expect(sessions.calls.saveTurnResponse[0].debugHistory).toEqual(debugHistory);
   });
 
   it('clears unconsumed steers when a turn completes (they must not leak into the next turn)', async () => {

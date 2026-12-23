@@ -270,18 +270,20 @@ export class AgentSessionStore {
       .update(input.turnId, turnUpdates);
   }
 
-  async getResumeState(sessionId: string): Promise<{ turnId: string; initialResponse: string }> {
+  async getResumeState(sessionId: string): Promise<{ turnId: string; initialResponse: string; debugHistory: unknown[] }> {
     const latestTurn = await this.getLatestTurn(sessionId);
 
     if (!latestTurn) {
       throw new Error(`No agent turn found for session "${sessionId}".`);
     }
 
-    const response = latestTurn[this.options.turnResource.responseField];
+    const { responseField, debugField, idField } = this.options.turnResource;
+    const response = latestTurn[responseField];
 
     return {
-      turnId: latestTurn[this.options.turnResource.idField],
+      turnId: latestTurn[idField],
       initialResponse: response === "not_finished" ? "" : String(response),
+      debugHistory: (debugField && latestTurn[debugField]) || [],
     };
   }
 }

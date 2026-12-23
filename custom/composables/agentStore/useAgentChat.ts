@@ -369,6 +369,7 @@ export function createAgentChatManager({
       body: JSON.stringify({
         sessionId,
         decision,
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         mode: activeModeName.value,
       }),
     });

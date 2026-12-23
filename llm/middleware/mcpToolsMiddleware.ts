@@ -10,41 +10,35 @@ import {
 } from "../../domain/toolCallEvents.js";
 import type { AgentEventEmitter } from "../../domain/agentEvents.js";
 import type { SequenceDebugCollector } from "./sequenceDebug.js";
+import type { MidConversationToolMessage } from "../agentModels.js";
 import { getErrorDetails, isAbortError } from "../../shared/errors.js";
 
-function getEnabledToolNames(messages: unknown[]) {
-  const enabledToolNames = new Set<string>();
-
-  for (const message of messages) {
-    if (!ToolMessage.isInstance(message) || message.name !== "fetch_tool_schema") {
-      continue;
-    }
-
-    const content =
-      typeof message.content === "string"
-        ? message.content
-        : Array.isArray(message.content)
-          ? message.content
-              .map((block) =>
-                typeof block === "string"
-                  ? block
-                  : "text" in block
-                    ? block.text
-                    : "",
-              )
-              .join("")
-          : "";
-
-    try {
-      const parsed = JSON.parse(content) as { status?: number; name?: string };
-
-      if (parsed.status === 200 && parsed.name) {
-        enabledToolNames.add(parsed.name);
-      }
-    } catch {}
+function getLoadedToolName(message: unknown) {
+  if (!ToolMessage.isInstance(message) || message.name !== "fetch_tool_schema") {
+    return undefined;
   }
 
-  return enabledToolNames;
+  const content =
+    typeof message.content === "string"
+      ? message.content
+      : Array.isArray(message.content)
+        ? message.content
+            .map((block) =>
+              typeof block === "string"
+                ? block
+                : "text" in block
+                  ? block.text
+                  : "",
+            )
+            .join("")
+        : "";
+
+  try {
+    const parsed = JSON.parse(content) as { status?: number; name?: string };
+    return parsed.status === 200 ? parsed.name : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -54,13 +48,28 @@ function getEnabledToolNames(messages: unknown[]) {
 export function createMcpToolsMiddleware(
   dynamicTools: Record<string, ClientTool>,
   adminforth: IAdminForth,
+  midConversationToolMessage?: MidConversationToolMessage,
 ) {
+  const loadedDynamicToolName = (message: unknown) => {
+    const toolName = getLoadedToolName(message);
+    return toolName && toolName in dynamicTools ? toolName : undefined;
+  };
   const loadedDynamicToolNames = (messages: unknown[]) =>
-    [...getEnabledToolNames(messages)].filter((toolName) => toolName in dynamicTools);
+    [...new Set(messages.flatMap((message) => loadedDynamicToolName(message) ?? []))];
 
   return createMiddleware({
     name: "McpToolsMiddleware",
     async wrapModelCall(request, handler) {
+      if (midConversationToolMessage) {
+        return handler({
+          ...request,
+          messages: request.messages.flatMap((message) => {
+            const toolName = loadedDynamicToolName(message);
+            return toolName ? [message, midConversationToolMessage(dynamicTools[toolName])] : [message];
+          }),
+        });
+      }
+
       return handler({
         ...request,
         tools: [

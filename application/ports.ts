@@ -19,7 +19,13 @@ export type AgentModeCompletionAdapter = CompletionAdapter & {
   getLangChainAgentSpec(params: {
     maxTokens: number;
     purpose: AgentModelPurpose;
-  }): Promise<{ model: unknown; middleware?: unknown[] }> | { model: unknown; middleware?: unknown[] };
+  }): Promise<AgentModelSpec> | AgentModelSpec;
+};
+
+type AgentModelSpec = {
+  model: unknown;
+  middleware?: unknown[];
+  midConversationToolMessage?: (tool: never) => unknown;
 };
 
 /**
