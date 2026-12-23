@@ -1,6 +1,7 @@
 import type { Handler } from 'vega-tooltip';
 import { CHART_FRAME_RUNTIME, CHART_FRAME_RUNTIME_HASH } from './chartFrameRuntime';
 import type { ChartFrameFont, ChartFrameMessage, ChartFrameRender } from './chartFrameProtocol';
+import { matchesUrlPattern } from './localOnly';
 import { vegaLiteConfig } from './vegaTheme';
 
 // A chart spec is a program the model wrote, so it runs in a sandboxed iframe (chart-frame/runtime.ts): an opaque
@@ -104,7 +105,7 @@ function openLink(href: string) {
   } catch {
     return;
   }
-  if (url.origin === location.origin) {
+  if (url.origin === location.origin && matchesUrlPattern(url.href)) {
     location.assign(url.href);
   }
 }

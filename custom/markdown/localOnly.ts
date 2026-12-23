@@ -35,7 +35,7 @@ export function isLocalUrl(value: string): boolean {
   }
 }
 
-function matchesUrlPattern(value: string): boolean {
+export function matchesUrlPattern(value: string): boolean {
   urlPattern ??= chatOptions.allowedUrlPattern && new RegExp(chatOptions.allowedUrlPattern.source, chatOptions.allowedUrlPattern.flags);
   if (!urlPattern || value.startsWith('#')) {
     return true;

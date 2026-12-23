@@ -186,7 +186,8 @@ export interface PluginOptions extends PluginsCommonOptions {
 
   /**
    * Makes the sanitizer of chat messages stricter. It adds to the plugin's own rules, cannot loosen them, and applies
-   * to the HTML of a message, not to the formulas, code blocks and charts the plugin renders itself.
+   * to the HTML of a message, not to the formulas, code blocks and charts the plugin renders itself. The links of a
+   * chart follow `allowedUrlPattern` too.
    */
   chatSanitize?: {
     /** Tags removed from messages, for example `['img', 'button']`. */
