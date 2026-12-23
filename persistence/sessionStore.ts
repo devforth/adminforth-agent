@@ -200,7 +200,7 @@ export class AgentSessionStore {
 
   async getLatestTurn(sessionId: string) {
     const turns = await this.getAdminforth().resource(this.options.turnResource.resourceId).list(
-      [Filters.EQ(this.options.turnResource.sessionIdField, sessionId)],
+      [Filters.EQ(this.options.turnResource.sessionIdField, sessionId), Filters.NEQ(this.options.turnResource.promptField, AGENT_SYSTEM_TURN_PROMPT)],
       1,
       undefined,
       [Sorts.DESC(this.options.turnResource.createdAtField)]

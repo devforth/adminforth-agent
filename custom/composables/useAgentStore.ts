@@ -615,7 +615,7 @@ export const useAgentStore = defineStore('agent', () => {
 
     if (isFullScreen.value && !coreStore.isMobile) {
       setFullScreen(false);
-    } else if (coreStore.isMobile) {
+    } else if (coreStore.isMobile && !isAudioChatMode.value) {
       setIsChatOpen(false);
     }
 

@@ -136,6 +136,9 @@ export function createAgentSessionManager({
         return;
       }
       sessions.value[sessionId] = res.session;
+      if (activeSessionId.value !== sessionId) {
+        return;
+      }
       setCurrentChat(sessionId);
     } catch (error) {
       console.error('Error fetching session', error);
@@ -147,6 +150,9 @@ export function createAgentSessionManager({
     saveCurrentSessionInCache();
     if (!sessions.value[sessionId]) {
       await fetchSession(sessionId);
+      if (activeSessionId.value !== sessionId) {
+        return;
+      }
     }
     currentSession.value = sessions.value[sessionId];
     setCurrentChat(sessionId);

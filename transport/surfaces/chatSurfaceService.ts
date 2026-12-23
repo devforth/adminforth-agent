@@ -153,6 +153,10 @@ export class ChatSurfaceService {
       text: agentResponse.text,
     });
 
+    if (!sanitizeSpeechText(agentResponse.text)) {
+      return;
+    }
+
     try {
       const speech = await audioAdapter.synthesize({
         text: sanitizeSpeechText(agentResponse.text),

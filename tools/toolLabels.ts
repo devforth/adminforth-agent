@@ -47,8 +47,8 @@ function bulkActionLabel({ inputs, resourceLabel }: LabelContext) {
 }
 
 const TOOL_LABELS: Record<string, (context: LabelContext) => string> = {
-  fetch_skill: ({ inputs }) => `Load ${(inputs.skillName as string).split("-").join(" ")} skill`,
-  fetch_tool_schema: ({ inputs }) => `Load ${(inputs.toolName as string).split("_").join(" ")} tool`,
+  fetch_skill: ({ inputs }) => `Load ${String(inputs.skillName ?? "").split("-").join(" ")} skill`,
+  fetch_tool_schema: ({ inputs }) => `Load ${String(inputs.toolName ?? "").split("_").join(" ")} tool`,
   get_resource: ({ resourceLabel }) => `Get ${resourceLabel} resource`,
   get_resource_data: ({ inputs, resourceLabel }) => `Get ${getDataPrefix(inputs)}${resourceLabel}`,
   aggregate: ({ resourceLabel }) => `Aggregate ${resourceLabel}`,

@@ -470,6 +470,8 @@ export class RunTurnUseCase {
     let fullResponse = "";
     let interrupted = false;
     let continueOffered = false;
+    // this run answers the stored approvals, only the ones it pauses on stay pending
+    this.pendingInterrupts.delete(prepared.sessionId);
 
     try {
       for await (const chunk of stream) {

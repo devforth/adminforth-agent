@@ -16,6 +16,7 @@
       class="fixed top-0 right-0 z-40 flex h-screen border-l border-lightNavbarBorder bg-lightNavbar dark:border-darkNavbarBorder dark:bg-darkNavbar"
       :class="[agentStore.isChatOpen ? 'translate-x-0' : 'translate-x-full', !agentStore.isTeleportedToBody && !agentStore.isFullScreen ? 'shadow-popover dark:shadow-darkPopover' : '', { 'af-agent-dragging-files': isDraggingFiles }]"
       :style="{ width: agentStore.isFullScreen ? '100%' : agentStore.chatWidth + 'rem' }"
+      :inert="!agentStore.isChatOpen"
       @dragenter="onFileDragEnter"
       @dragover="onFileDragOver"
       @dragleave="onFileDragLeave"

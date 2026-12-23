@@ -338,6 +338,22 @@ describe('adminforth-agent session store', () => {
     expect(updates[1].fields).not.toHaveProperty('checkpoint_id');
   });
 
+  it('getResumeState skips system notes, so an approved turn does not continue in one', async () => {
+    const rows = [
+      { id: 't2', session_id: 's1', prompt: AGENT_SYSTEM_TURN_PROMPT, response: 'Audio chat ended' },
+      { id: 't1', session_id: 's1', prompt: 'delete car 1', response: 'not_finished' },
+    ];
+    const store = buildStore(() => ({
+      async list(filters: any[], limit: number) {
+        return rows
+          .filter((row: any) => filters.every(({ field, operator, value }) => (row[field] === value) === (operator === 'eq')))
+          .slice(0, limit);
+      },
+    }));
+
+    expect(await store.getResumeState('s1')).toMatchObject({ turnId: 't1', initialResponse: '' });
+  });
+
   it('derives a deterministic chat-surface session id', () => {
     const store = buildStore(() => ({}));
     expect(

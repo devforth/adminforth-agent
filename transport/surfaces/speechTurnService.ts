@@ -73,7 +73,7 @@ export class SpeechTurnService {
       abortSignal: input.abortSignal,
       adminUser: input.adminUser,
       emit: async (event) => {
-        if (event.type === "tool-call") {
+        if (event.type === "tool-call" || event.type === "open-page") {
           await input.emit(event);
         }
       },
@@ -108,6 +108,10 @@ export class SpeechTurnService {
         sessionId: input.sessionId,
         turnId: agentResponse.turnId,
       });
+      if (!sanitizeSpeechText(agentResponse.text)) {
+        await input.emit({ type: "finish" });
+        return agentResponse;
+      }
       const speech = await input.audioAdapter.synthesize({
         text: sanitizeSpeechText(agentResponse.text),
         stream: true,

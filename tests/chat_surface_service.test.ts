@@ -140,3 +140,27 @@ describe('adminforth-agent chat surface authorization', () => {
     }));
   });
 });
+
+describe('adminforth-agent chat surface voice messages', () => {
+  it('sends an answer with nothing to read aloud as text only', async () => {
+    const answer = '| id | brand |\n|---|---|\n| 1 | Toyota |';
+    const audioAdapter = {
+      transcribe: jest.fn(async () => ({ text: 'list the cars' })),
+      synthesize: jest.fn(async () => {
+        throw new Error('TTS input text is empty');
+      }),
+    };
+    const service = new ChatSurfaceService(
+      () => ({}) as any,
+      { ...OPTIONS, audioAdapter } as any,
+      { getOrCreateChatSurfaceSession: jest.fn(async () => 'session-1') } as any,
+      jest.fn() as any,
+      jest.fn(async () => ({ text: answer, turnId: 't1', aborted: false, failed: false })) as any,
+    );
+    const sink = { emit: jest.fn(), close: jest.fn() };
+
+    await service['handleAudioMessage']({ ...INCOMING, audio: {} }, sink as any, { pk: 'user-1' } as any);
+
+    expect(sink.emit.mock.calls).toEqual([[{ type: 'done', text: answer }]]);
+  });
+});

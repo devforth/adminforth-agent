@@ -80,7 +80,7 @@
   accent-color: theme('colors.lightPrimary');
 }
 
-.af-md a {
+.af-md a[href] {
   @apply text-lightPrimary dark:text-darkPrimary;
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -88,11 +88,11 @@
   word-break: break-word;
 }
 
-.af-md a:hover {
+.af-md a[href]:hover {
   text-decoration-style: solid;
 }
 
-.af-md a::after {
+.af-md a[href]::after {
   content: "";
   display: inline-block;
   width: 16px;

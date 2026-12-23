@@ -383,6 +383,19 @@ describe('RunTurnUseCase.handleTurn', () => {
     expect(second.events.find((e) => e.type === 'response').text).toBe('prev Done');
   });
 
+  it('drops an answered approval from the pending list when the turn pauses again', async () => {
+    const { useCase } = buildUseCase({
+      streamFor: (call) => streamOf(interrupt({}, [
+        { id: `int-${call}`, count: 1, requests: [{ toolName: `tool_${call}`, args: {} }] },
+      ])),
+    });
+    await useCase.handleTurn(makeInput().input as any);
+    await useCase.handleTurn(makeInput({ approvalDecision: 'approve', prompt: '' }).input as any);
+
+    const approvals = await useCase.getPendingApprovals('s1', { pk: 'u1' } as any, 'https://admin.example');
+    expect(approvals.map(({ summary }) => summary)).toEqual(['Tool 2']);
+  });
+
   it('keeps the debug entries saved before the approval when the turn resumes', async () => {
     const debugHistory = [{ sequenceId: 1 }, { sequenceId: 2 }];
     const { useCase, sessions } = buildUseCase({

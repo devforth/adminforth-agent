@@ -312,7 +312,7 @@ export function setupCoreEndpoints(ctx: CoreEndpointsContext, server: IHttpServe
       }
       const emit = createSseEventEmitter(_raw_express_res);
 
-      await ctx.handleSpeechTurn({
+      const speechTurn = ctx.handleSpeechTurn({
         audioAdapter,
         audio: {
           buffer: req.file.buffer,
@@ -330,6 +330,7 @@ export function setupCoreEndpoints(ctx: CoreEndpointsContext, server: IHttpServe
         failureLogMessage: "Agent speech response failed",
         abortLogMessage: "Agent speech response aborted by the client",
       });
+      await runOnStream(emit, () => speechTurn);
       return null;
     }
   });
