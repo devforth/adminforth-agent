@@ -1,6 +1,7 @@
 import type { Ref, ShallowRef } from 'vue';
 import { ref } from 'vue';
 import { callAdminForthApi } from '@/utils';
+import { randomBrowserUUID } from '@/utils/browserUuid';
 import type { Chat } from '../../chat';
 import type { IMessage } from '../../types';
 import { PRE_SESSION_ID } from './constants';
@@ -30,7 +31,7 @@ export function createAgentSteerQueue({
     if (!message) {
       return;
     }
-    queue.value.push({ id: crypto.randomUUID(), text: message });
+    queue.value.push({ id: randomBrowserUUID(), text: message });
   }
 
   function removeQueuedMessage(id: string) {
@@ -57,7 +58,7 @@ export function createAgentSteerQueue({
       return;
     }
     const steerMessage: IMessage = {
-      id: crypto.randomUUID(),
+      id: randomBrowserUUID(),
       role: 'user',
       metadata: { steer: true },
       parts: [{ type: 'text', text, state: 'done' }],
@@ -102,7 +103,7 @@ export function createAgentSteerQueue({
       messages[lastIndex] = { ...streamingMessage, parts: frozenParts };
       // 2) Redirect the SDK's in-flight reasoning/text parts into a fresh continuation
       //    message so subsequent deltas (resolved by id reference) land after the steer.
-      const continuation: any = { id: crypto.randomUUID(), role: 'assistant', parts: [] };
+      const continuation: any = { id: randomBrowserUUID(), role: 'assistant', parts: [] };
       const redirectActiveParts = (activeParts: Record<string, any> | undefined) => {
         if (!activeParts) {
           return;

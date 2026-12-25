@@ -1,5 +1,6 @@
 import { ref } from 'vue';
 import { callAdminForthApi } from '@/utils';
+import { randomBrowserUUID } from '@/utils/browserUuid';
 import { getErrorMessage, t } from '../../utils';
 import type { IAttachmentRef, IAttachmentsConfig, IComposerAttachment, IMessageAttachment } from '../../types';
 import {
@@ -57,7 +58,7 @@ async function toFullHdWebp(file: File): Promise<File> {
     context.fillRect(0, 0, canvas.width, canvas.height);
     blob = await encodeCanvas(canvas, format.type);
   }
-  const baseName = file.name.slice(0, file.name.lastIndexOf('.'));
+  const baseName = file.name.replace(/\.[^.]*$/, '');
   return new File([blob], `${baseName}.${format.extension}`, { type: format.type });
 }
 
@@ -102,7 +103,7 @@ export function createAgentAttachments({ alert }: CreateAgentAttachmentsOptions)
     }
     attachments.value = [
       ...attachments.value,
-      ...images.slice(0, free).map((file) => ({ id: crypto.randomUUID(), url: URL.createObjectURL(file), file })),
+      ...images.slice(0, free).map((file) => ({ id: randomBrowserUUID(), url: URL.createObjectURL(file), file })),
     ];
   }
 
@@ -118,7 +119,7 @@ export function createAgentAttachments({ alert }: CreateAgentAttachmentsOptions)
 
   /** Shows the images of an edited message in the composer. */
   function setFromMessage(messageAttachments: IMessageAttachment[]) {
-    attachments.value = messageAttachments.map((attachment) => ({ id: crypto.randomUUID(), ...attachment }));
+    attachments.value = messageAttachments.map((attachment) => ({ id: randomBrowserUUID(), ...attachment }));
   }
 
   /**

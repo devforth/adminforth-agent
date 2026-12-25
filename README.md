@@ -211,10 +211,10 @@ const sessionsResource: AdminForthResourceInput = {
   resourceId: 'sessions',
   label: 'Sessions',
   columns: [
-    { name: 'id', primaryKey: true, type: AdminForthDataTypes.STRING, fillOnCreate: () => randomUUID() },
+    { name: 'id', primaryKey: true, type: AdminForthDataTypes.STRING, fillOnCreate: () => randomUUID(), showIn: { create: false } },
     { name: 'title', type: AdminForthDataTypes.STRING },
     { name: 'asker_id', type: AdminForthDataTypes.STRING },
-    { name: 'created_at', type: AdminForthDataTypes.DATETIME, fillOnCreate: () => new Date().toISOString() },
+    { name: 'created_at', type: AdminForthDataTypes.DATETIME, fillOnCreate: () => new Date().toISOString(), showIn: { create: false } },
   ],
   // Agent-internal data: closed to admin users and MCP clients, the agent works with it directly.
   options: {
@@ -239,9 +239,9 @@ const turnsResource: AdminForthResourceInput = {
   resourceId: 'turns',
   label: 'Turns',
   columns: [
-    { name: 'id', primaryKey: true, type: AdminForthDataTypes.STRING, fillOnCreate: () => randomUUID() },
+    { name: 'id', primaryKey: true, type: AdminForthDataTypes.STRING, fillOnCreate: () => randomUUID(), showIn: { create: false } },
     { name: 'session_id', type: AdminForthDataTypes.STRING },
-    { name: 'created_at', type: AdminForthDataTypes.DATETIME, fillOnCreate: () => new Date().toISOString() },
+    { name: 'created_at', type: AdminForthDataTypes.DATETIME, fillOnCreate: () => new Date().toISOString(), showIn: { create: false } },
     { name: 'prompt', type: AdminForthDataTypes.TEXT },
     { name: 'response', type: AdminForthDataTypes.TEXT },
     // Optional: map via turnResource.checkpointIdField. Stores each turn's tip
@@ -396,7 +396,7 @@ That's it — a chat panel now appears in the admin UI.
 | `maxTokens` | `number` | — | Max generation tokens per model call. Default `1000`. |
 | `maxModelCallsPerTurn` | `number` | — | Max model calls in one reply. The last one runs without tools, so a too-big task ends with a summary of what was done instead of an error. Default `25`. |
 | `systemPrompt` | `string` | — | Extra text appended to the built-in agent system prompt. |
-| `placeholderMessages` | `({ adminUser, headers }) => string[] \| Promise<string[]>` | — | Example prompts preloaded into the chat textarea. Resolved once when the chat UI loads. |
+| `placeholderMessages` | `({ adminUser, headers }) => string[] \| Promise<string[]>` | — | Example prompts. They appear in turn as the animated hint of the empty input until the user types, and the first three also as buttons under `Try asking` in an empty chat. Resolved once when the chat UI loads. |
 | `stickByDefault` | `boolean` | — | Whether the chat panel is docked (sticky) by default. Default `false`. |
 | `charts` | `boolean` | — | Whether a `vega-lite` block in an answer renders as a chart in the web chat. When `false`, the agent is not told about charts and such a block shows as code. Chat surfaces such as Telegram render charts on their own. Default `true`. |
 | `math` | `boolean` | — | Whether TeX between `$`, `$$`, `\(` or `\[` delimiters renders as a formula in the web chat. Formulas render with KaTeX and bypass the chat sanitizer, so styling commands such as `\color` or `\phantom` in them can hide text. When `false`, such text stays plain text and goes through the sanitizer. Default `true`. |

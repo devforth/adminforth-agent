@@ -17,7 +17,7 @@
         :class="agentStore.activeSessionId === session.sessionId
           ? 'font-medium bg-lightVerticalTabsBackgroundActive text-lightVerticalTabsTextActive dark:bg-darkVerticalTabsBackgroundActive dark:text-darkVerticalTabsTextActive'
           : 'text-lightVerticalTabsText hover:bg-lightVerticalTabsBackgroundHover hover:text-lightVerticalTabsTextHover dark:text-darkVerticalTabsText dark:hover:bg-darkVerticalTabsBackgroundHover dark:hover:text-darkVerticalTabsTextHover'"
-        @keydown.enter.prevent="renamingSessionId === session.sessionId && commitRename(session)"
+        @keydown.enter="renamingSessionId === session.sessionId && !$event.isComposing && $event.keyCode !== 229 && ($event.preventDefault(), commitRename(session))"
         @keydown.esc.prevent="renamingSessionId = null"
       >
         <Input

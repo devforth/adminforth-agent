@@ -89,7 +89,8 @@ interface ICheckpointResource {
 
 export interface PluginOptions extends PluginsCommonOptions {
   /**
-   * Optional placeholder examples to preload for the chat textarea.
+   * Optional example prompts. They appear in turn as the animated hint of the empty input
+   * until the user types, and the first three also as buttons under "Try asking" in an empty chat.
    * They are resolved once when the chat frontend loads.
    */
   placeholderMessages?: ((input: {

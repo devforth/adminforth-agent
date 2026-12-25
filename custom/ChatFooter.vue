@@ -29,7 +29,7 @@
           { '!text-base': coreStore.isIos }
         ]"
         :placeholder="placeholderText"
-        @keydown.enter.exact.prevent="sendMessage"
+        @keydown.enter.exact="!$event.isComposing && $event.keyCode !== 229 && ($event.preventDefault(), sendMessage())"
         @keydown.esc="onEscape"
         @paste="onPaste"
       />

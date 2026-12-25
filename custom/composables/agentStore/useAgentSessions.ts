@@ -1,5 +1,6 @@
 import type { ComputedRef, Ref, ShallowRef } from 'vue';
 import { callAdminForthApi } from '@/utils';
+import { randomBrowserUUID } from '@/utils/browserUuid';
 import type { Chat } from '../../chat';
 import type { IAgentSession, IApprovalDescription, IAttachmentRef, IMessageAttachment, ISessionsListItem, IPart } from '../../types';
 import type { createAgentAttachments } from './useAgentAttachments';
@@ -75,11 +76,11 @@ export function createAgentSessionManager({
       const [prompt, ...steers] = m.text.split(STEER_PERSIST_PREFIX);
       const mapped: any[] = [];
       if (prompt || attachments?.length) {
-        mapped.push({ id: crypto.randomUUID(), role: 'user', metadata: { turnId, attachments }, parts: [{ type: 'text', text: prompt, state: 'done' }] });
+        mapped.push({ id: randomBrowserUUID(), role: 'user', metadata: { turnId, attachments }, parts: [{ type: 'text', text: prompt, state: 'done' }] });
       }
       for (const steer of steers) {
         mapped.push({
-          id: crypto.randomUUID(),
+          id: randomBrowserUUID(),
           role: 'user',
           metadata: { turnId, steer: true },
           parts: [{ type: 'text', text: steer, state: 'done' }],
@@ -87,7 +88,7 @@ export function createAgentSessionManager({
       }
       return mapped;
     }
-    return [{ id: crypto.randomUUID(), role: m.role, metadata: { turnId, attachments }, parts: [{ type: 'text', text: m.text, state: 'done' }] }];
+    return [{ id: randomBrowserUUID(), role: m.role, metadata: { turnId, attachments }, parts: [{ type: 'text', text: m.text, state: 'done' }] }];
   }
 
   function requestSessionInfo(sessionId: string) {
@@ -279,6 +280,7 @@ export function createAgentSessionManager({
     });
     if (res.error) {
       console.error('Error renaming session:', res.error);
+      adminforth.alert({ message: res.error, variant: 'danger' });
       return;
     }
     sessionList.value.find((s: ISessionsListItem) => s.sessionId === sessionId)!.title = res.title;
@@ -310,6 +312,7 @@ export function createAgentSessionManager({
       });
       if (res.error) {
         console.error('Error deleting session:', res.error);
+        adminforth.alert({ message: res.error, variant: 'danger' });
         return;
       }
       delete sessions.value[sessionId];
