@@ -109,7 +109,7 @@ export function createMcpToolsMiddleware(
       toolCallTracker.start();
 
       try {
-        const result = loadedDynamicToolNames(request.state.messages).includes(request.toolCall.name)
+        const result = request.toolCall.name in dynamicTools
           ? await handler({
               ...request,
               tool: dynamicTools[request.toolCall.name],

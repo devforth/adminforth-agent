@@ -69,7 +69,7 @@ export default class AdminForthAgentPlugin extends AdminForthPlugin {
     this.sessionStore = new AgentSessionStore(() => this.adminforth, this.options, this.turnAttachments);
     this.steerBuffer = new SteerBuffer();
     const runtime = new AgentRuntime({
-      name: `adminforth-agent-${this.pluginInstanceId}`,
+      name: "adminforth-agent",
       getAdminforth: () => this.adminforth,
       getCheckpointer: this.getCheckpointer.bind(this),
       toolProvider: new AgentToolProvider(() => this.adminforth),

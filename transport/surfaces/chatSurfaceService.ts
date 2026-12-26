@@ -140,7 +140,7 @@ export class ChatSurfaceService {
       incoming,
       sink,
       adminUser,
-      transcription.text,
+      [incoming.prompt, transcription.text].filter(Boolean).join("\n\n"),
       { emitDone: false },
     );
 

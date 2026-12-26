@@ -21,7 +21,10 @@ const script = () => [
 class ScriptedModel extends BaseChatModel {
   readonly invocations: BaseMessage[][] = [];
   readonly boundToolNames: string[][] = [];
-  private readonly script = script();
+
+  constructor(private readonly script: AIMessage[]) {
+    super({});
+  }
 
   _llmType() {
     return 'scripted';
@@ -45,8 +48,8 @@ class ScriptedModel extends BaseChatModel {
 
 const midConversationToolMessage = (loadedTool: { name: string }) => new SystemMessage(`tool: ${loadedTool.name}`);
 
-function buildRuntime(withMidConversationTools: boolean) {
-  const model = new ScriptedModel({});
+function buildRuntime(withMidConversationTools: boolean, messages = script()) {
+  const model = new ScriptedModel(messages);
   const checkpointer = new MemorySaver();
   const runtime = new AgentRuntime({
     name: 'test-agent',
@@ -129,5 +132,13 @@ describe('tools loaded with fetch_tool_schema', () => {
     expect(model.boundToolNames).toEqual([['fetch_tool_schema'], ['fetch_tool_schema', 'aggregate'], ['fetch_tool_schema', 'aggregate']]);
     expect(model.invocations[2].filter((message) => SystemMessage.isInstance(message))).toHaveLength(1);
     expect(describeMessages(model.invocations[2]).at(-1)).toBe('tool aggregate: rows: 3');
+  });
+
+  it('run also when the model calls them without loading them first', async () => {
+    const { model, run } = buildRuntime(false, script().slice(1));
+
+    await run('how many cars?', 't1');
+
+    expect(describeMessages(model.invocations[1]).at(-1)).toBe('tool aggregate: rows: 3');
   });
 });

@@ -83,7 +83,7 @@ export function buildAgentSystemPrompt(adminBasePath: string, chartsGuide: strin
     "The description of fetch_tool_schema lists every admin panel tool you cannot call yet. Load a tool with fetch_tool_schema before its first call, right away instead of telling the user the tool is unavailable; it becomes available on the next step. A fetched skill lists the tools it uses under '# Tools'.",
     "For example: for record creation load mutate-data, call fetch_tool_schema for create_record, describe the planned record, and then use create_record.",
     "All admin links must be root-relative and start with '/'.",
-    "Build record links as '/resource/{resourceId}/show/{primary key}'. Never use bare 'resource/{resourceId}/show/{primary key}' without the leading slash.",
+    "Build record links as '/resource/{resourceId}/show/{primary key}' with the primary key URL-encoded, for example 's%2F1' for 's/1'. Never use bare 'resource/{resourceId}/show/{primary key}' without the leading slash.",
     "When the user asks to open or show a page in the AdminForth UI, call navigate_user instead of only sending a link.",
     "Try to call as many tools as possible in parallel in one step.",
     chartsGuide,

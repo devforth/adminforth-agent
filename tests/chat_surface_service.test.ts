@@ -163,4 +163,22 @@ describe('adminforth-agent chat surface voice messages', () => {
 
     expect(sink.emit.mock.calls).toEqual([[{ type: 'done', text: answer }]]);
   });
+
+  it.each([
+    ['', 'list the cars'],
+    ['Translate this to German', 'Translate this to German\n\nlist the cars'],
+  ])('gives the agent the caption %p and the words of the audio', async (caption, prompt) => {
+    const run = jest.fn(async () => ({ text: '', turnId: 't1', aborted: false, failed: false }));
+    const service = new ChatSurfaceService(
+      () => ({}) as any,
+      { ...OPTIONS, audioAdapter: { transcribe: async () => ({ text: 'list the cars' }) } } as any,
+      { getOrCreateChatSurfaceSession: jest.fn(async () => 'session-1') } as any,
+      jest.fn() as any,
+      run as any,
+    );
+
+    await service['handleAudioMessage']({ ...INCOMING, prompt: caption, audio: {} }, { emit: jest.fn() } as any, { pk: 'user-1' } as any);
+
+    expect(run).toHaveBeenCalledWith(expect.objectContaining({ prompt }));
+  });
 });

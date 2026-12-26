@@ -25,7 +25,7 @@
       />
       <EditActionButtons
         class="mt-2 self-end"
-        :confirm-disabled="!agentStore.trimmedUserMessage"
+        :confirm-disabled="(!agentStore.trimmedUserMessage && !agentStore.attachments.length) || agentStore.isUploadingAttachments"
         @cancel="agentStore.cancelEditMessage"
         @confirm="agentStore.submitEditMessage"
       />
