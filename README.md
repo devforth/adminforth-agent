@@ -116,7 +116,7 @@ sequenceDiagram
     UC->>M: detect user language (small side call)
     UC->>LLM: streamTurn with system prompt, messages, context
 
-    loop agent loop, recursionLimit 100
+    loop agent loop, up to maxModelCallsPerTurn model calls, recursionLimit 10 per call
         LLM->>LLM: steer middleware drains SteerBuffer
         LLM->>M: model call with currently enabled tools
         M-->>LLM: reasoning and text deltas
@@ -129,7 +129,7 @@ sequenceDiagram
             EP->>UC: resume the interrupted graph
         else safe tool
             LLM->>T: tools/call on the in-process MCP connection
-            T-->>LLM: YAML result
+            T-->>LLM: JSON result
             LLM-->>UI: data-tool-call start and end
         end
     end
@@ -518,11 +518,13 @@ All routes are registered under your AdminForth API base path.
 | `POST /agent/edit` | Edit a previous message: forks from its turn's checkpoint, truncates later turns, regenerates. |
 | `POST /agent/approval` | Approve/reject a pending human-in-the-loop tool call. |
 | `POST /agent/steer` | Buffer a mid-turn instruction; folded into the running turn before the next model call. |
+| `POST /agent/attachment-upload-url` | Get a signed URL to upload an image to attach to a message. |
 | `POST /agent/speech-response` | Multipart audio upload; streams transcript + answer (+ audio). |
 | `POST /agent/get-placeholder-messages` | Placeholder prompts for the chat textarea. |
 | `POST /agent/get-sessions` | List chat sessions. |
 | `POST /agent/get-session-info` | Fetch a session's turns. |
 | `POST /agent/create-session` | Create a new session. |
+| `POST /agent/rename-session` | Rename a session. |
 | `POST /agent/delete-session` | Delete a session and its turns. |
 | `POST /agent/add-system-message-to-turns` | Append a system message turn. |
 | `POST /agent/append-steer-to-turn` | Persist a steer into the running turn's stored prompt. |

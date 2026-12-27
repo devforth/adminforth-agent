@@ -39,7 +39,7 @@ export type AgentMcpConnection = {
   /** Server instructions: rules for every MCP client and the list of skills. */
   instructions: string;
   tools: Tool[];
-  /** Calls a tool and returns its YAML output; tool-level errors come back as output too. */
+  /** Calls a tool and returns its output; tool-level errors come back as output too. */
   callTool(name: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<string>;
   close(): Promise<void>;
 };

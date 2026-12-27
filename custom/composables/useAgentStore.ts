@@ -299,6 +299,9 @@ export const useAgentStore = defineStore('agent', () => {
   })
   watch(isTeleportedToBody, (newVal: boolean) => {
     setLocalStorageItem('isTeleportedToBody', newVal ? 'true' : 'false');
+    if (!isFullScreen.value) {
+      setLocalStorageItem('isTeleportedToBodyBeforeFullScreen', newVal ? 'true' : 'false');
+    }
   })
   watch(isChatOpen, (newVal: boolean) => {
     setLocalStorageItem('isChatOpen', newVal ? 'true' : 'false');

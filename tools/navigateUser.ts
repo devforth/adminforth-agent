@@ -1,13 +1,14 @@
 import { tool } from "langchain";
 import { z } from "zod";
+import { AdminForthFilterOperators } from "adminforth";
 import type { CurrentPageContext } from "./getUserLocation.js";
 import type { AgentEventEmitter } from "../domain/agentEvents.js";
 
 const filterSchema = z.object({
   column: z.string().min(1).describe("Resource column name."),
   operator: z
-    .string()
-    .min(1)
+    .enum(AdminForthFilterOperators)
+    .exclude(["AND", "OR"])
     .describe("Filter operator suffix, for example eq, gte, lte, like, in."),
   value: z.unknown().describe("Filter value. Dates should be ISO strings."),
 });
