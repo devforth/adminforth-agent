@@ -5,19 +5,19 @@
       class="flex items-center gap-2 w-full py-0.5 text-left text-[0.8125rem] leading-5 select-none"
       @click="isExpanded = !isExpanded"
     >
-      <IconBrain class="w-4 h-4 shrink-0 text-lightInputIconColor dark:text-darkInputIconColor" />
-      <span class="min-w-0 truncate font-medium text-lightTableText dark:text-darkTableText">{{ reasoningTitle || $t('Reasoning') }}</span>
+      <IconBrain class="w-4 h-4 shrink-0 text-text-muted" />
+      <span class="min-w-0 truncate font-medium text-text-secondary">{{ reasoningTitle || $t('Reasoning') }}</span>
       <ThreeDotsAnimation v-if="isStreaming"/>
       <IconChevronDown
         :class="isExpanded ? 'rotate-180' : 'rotate-0'"
-        class="ml-auto w-3.5 h-3.5 shrink-0 text-lightInputIconColor transition-transform duration-200 dark:text-darkInputIconColor"
+        class="ml-auto w-3.5 h-3.5 shrink-0 text-text-muted transition-transform duration-200"
       />
     </button>
     <transition name="expand">
       <MarkdownContent
         v-if="isExpanded"
         v-show="isExpanded"
-        class="ml-6 mb-1 text-sm text-lightInputIconColor dark:text-darkInputIconColor"
+        class="ml-6 mb-1 text-sm text-text-muted"
         :content="reasoningText"
         :final="!isStreaming"
       />

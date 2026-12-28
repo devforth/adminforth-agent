@@ -3,8 +3,8 @@
     <button
       type="button"
       class="z-20 self-start flex items-center gap-1 mx-4 mb-2 select-none text-[13px] font-medium transition-colors duration-150
-        text-lightInputIconColor dark:text-darkInputIconColor"
-      :class="timelineParts.length > 0 ? 'hover:text-lightInputText dark:hover:text-darkInputText' : 'cursor-default'"
+        text-text-muted"
+      :class="timelineParts.length > 0 ? 'hover:text-text' : 'cursor-default'"
       @click="isExpanded = !isExpanded"
     >
       <IconChevronRight
@@ -15,8 +15,8 @@
       <template v-if="inProgress">
         <span
           class="shine-text
-            bg-[linear-gradient(-65deg,currentColor,theme(colors.lightInputPlaceholderText)_50%,currentColor)]
-            dark:bg-[linear-gradient(-65deg,currentColor,theme(colors.darkInputText)_70%,currentColor)]"
+            bg-[linear-gradient(-65deg,currentColor,var(--text-faint)_50%,currentColor)]
+            dark:bg-[linear-gradient(-65deg,currentColor,var(--text)_70%,currentColor)]"
         >
           {{ $t('Thinking') }}
         </span>
@@ -35,7 +35,7 @@
         v-if="timelineParts.length > 0"
         v-show="isExpanded"
         class="z-20 mx-4 mb-3 overflow-hidden rounded-lg border
-          border-lightCardBorder bg-lightCardBackground dark:border-darkCardBorder dark:bg-darkCardBackground"
+          border-border bg-surface"
       >
         <CustomAutoScrollContainer
           ref="scrollContainerRef"
@@ -52,7 +52,7 @@
               <ToolRenderer v-else-if="part.type === 'data-tool-call'" :data="formatToolCallPart(part)" />
               <li
                 v-else-if="part.type === 'data-rendering'"
-                class="flex items-center gap-2 py-0.5 text-[0.8125rem] text-lightTableText dark:text-darkTableText"
+                class="flex items-center gap-2 py-0.5 text-[0.8125rem] text-text-secondary"
               >
                 <span class="flex items-center justify-center w-4 h-4 shrink-0">
                   <span class="w-2 h-2 rounded-full bg-current animate-pulse" />

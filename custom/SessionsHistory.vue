@@ -1,12 +1,11 @@
 <template>
   <div
     class="af-agent-history absolute top-0 left-0 z-20 flex h-full w-96 max-w-full flex-col overflow-y-auto overflow-x-hidden
-      border-r border-lightNavbarBorder bg-lightNavbar transition-transform duration-200 ease-in-out
-      dark:border-darkNavbarBorder dark:bg-darkNavbar"
+      border-r border-border bg-page transition-transform duration-200 ease-in-out"
   >
-    <h3 class="px-4 pt-4 pb-2 text-sm font-semibold text-lightNavbarText dark:text-darkNavbarText">{{ $t('Chat history') }}</h3>
+    <h3 class="px-4 pt-4 pb-2 text-sm font-semibold text-text-secondary">{{ $t('Chat history') }}</h3>
     <div v-for="group in groupedSessions" :key="group.dayKey" class="px-2 py-2">
-      <div class="px-2.5 pb-1 text-xs font-medium text-lightInputIconColor dark:text-darkInputIconColor">
+      <div class="px-2.5 pb-1 text-xs font-medium text-text-muted">
         {{ group.label }}
       </div>
       <!-- enter and esc are handled on the wrapper so they fire once: Input spreads attrs on both its root and the input -->
@@ -15,8 +14,8 @@
         :key="session.sessionId"
         class="af-agent-history-row group flex items-center gap-0.5 rounded-default text-sm transition-colors"
         :class="agentStore.activeSessionId === session.sessionId
-          ? 'font-medium bg-lightVerticalTabsBackgroundActive text-lightVerticalTabsTextActive dark:bg-darkVerticalTabsBackgroundActive dark:text-darkVerticalTabsTextActive'
-          : 'text-lightVerticalTabsText hover:bg-lightVerticalTabsBackgroundHover hover:text-lightVerticalTabsTextHover dark:text-darkVerticalTabsText dark:hover:bg-darkVerticalTabsBackgroundHover dark:hover:text-darkVerticalTabsTextHover'"
+          ? 'font-medium bg-surface-fill text-text-strong'
+          : 'text-text-secondary hover:bg-surface-hover hover:text-text'"
         @keydown.enter.prevent="renamingSessionId === session.sessionId && commitRename(session)"
         @keydown.esc.prevent="renamingSessionId = null"
       >
@@ -34,7 +33,7 @@
         <template v-else>
           <button
             type="button"
-            class="min-w-0 flex-1 truncate rounded-default px-2.5 py-1.5 text-left focus:outline-none focus-visible:ring-[3px] focus-visible:ring-lightFocusRing dark:focus-visible:ring-darkFocusRing"
+            class="min-w-0 flex-1 truncate rounded-default px-2.5 py-1.5 text-left focus:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring"
             @click="agentStore.setActiveSession(session.sessionId); agentStore.setSessionHistoryOpen(false);"
           >
             {{ session.title || session.sessionId }}
@@ -67,7 +66,7 @@
     </div>
     <p
       v-if="!groupedSessions || groupedSessions.length === 0"
-      class="flex flex-1 items-center justify-center px-4 text-sm text-lightInputIconColor dark:text-darkInputIconColor"
+      class="flex flex-1 items-center justify-center px-4 text-sm text-text-muted"
     >
       {{ $t('There are no previous chat sessions') }}
     </p>

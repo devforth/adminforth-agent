@@ -365,7 +365,7 @@ export const useAgentStore = defineStore('agent', () => {
 
     if (fullScreen) {
       document.body.style.overflow = 'hidden';
-      document.body.classList.add('bg-lightHtml', 'dark:bg-darkHtml');
+      document.body.classList.add('bg-page');
       setTimeout(() => {
         appElement?.setAttribute('style', `opacity: 0; pointer-events: none;`);
       }, agentTransitions.TRANSITION_DURATION);

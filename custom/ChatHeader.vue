@@ -2,7 +2,7 @@
   <!-- in full screen the controls line up with the centered column of the conversation -->
   <div
     ref="headerRef"
-    class="af-agent-header flex items-center gap-0.5 h-14 px-2 border-b border-lightNavbarBorder dark:border-darkNavbarBorder"
+    class="af-agent-header flex items-center gap-0.5 h-14 px-2 border-b border-border"
     :style="agentStore.isFullScreen ? { paddingInline: `max(0.5rem, calc((100% - ${agentStore.MAX_WIDTH}rem) / 2 + 0.5rem))` } : undefined"
   >
     <Button
@@ -39,7 +39,7 @@
       <IconMinimize2 v-if="agentStore.isFullScreen" />
       <IconMaximize2 v-else />
     </Button>
-    <p class="flex-1 min-w-0 truncate px-1 text-[13px] font-semibold text-lightNavbarText dark:text-darkNavbarText">
+    <p class="flex-1 min-w-0 truncate px-1 text-[13px] font-semibold text-text-secondary">
       {{ isNewChat ? $t('New chat') : agentStore.currentSession.title }}
     </p>
     <Button
@@ -72,7 +72,7 @@
   import { PRE_SESSION_ID } from './composables/agentStore/constants';
 
   // a toggle in the on state, same fill as the hover of a ghost button
-  const PRESSED_CLASSES = 'bg-lightSecondaryDarken text-lightInputText dark:bg-darkSecondaryLighten dark:text-darkInputText';
+  const PRESSED_CLASSES = 'bg-surface-hover text-text';
 
   const agentStore = useAgentStore();
   const coreStore = useCoreStore();

@@ -1,3 +1,5 @@
+@reference "@/index.css";
+
 /* markdown of the chat; the text color comes from the container, a reasoning block is muted */
 .af-md {
   line-height: 1.6;
@@ -77,11 +79,11 @@
 .af-md li > p:first-child > [data-af-md-own]:first-child > input[type="checkbox"] {
   margin: 0 6px 2px 0;
   vertical-align: middle;
-  accent-color: theme('colors.lightPrimary');
+  accent-color: var(--primary);
 }
 
 .af-md a {
-  @apply text-lightPrimary dark:text-darkPrimary;
+  @apply text-primary;
   text-decoration: underline;
   text-underline-offset: 4px;
   text-decoration-style: dotted;
@@ -105,19 +107,19 @@
 }
 
 .af-md :not(pre) > code {
-  @apply rounded bg-lightSecondaryDarken text-lightInputText dark:bg-darkSecondaryLighten dark:text-darkInputText;
+  @apply rounded bg-surface-hover text-text;
   padding: 1px 4px;
-  font-family: theme('fontFamily.mono');
+  font-family: var(--font-family-mono);
   font-size: 0.9em;
 }
 
 .af-md blockquote {
-  @apply border-l-[3px] border-lightCardBorder text-lightInputIconColor dark:border-darkCardBorder dark:text-darkInputIconColor;
+  @apply border-l-[3px] border-border text-text-muted;
   padding: 2px 0 2px 12px;
 }
 
 .af-md hr {
-  @apply border-lightCardBorder dark:border-darkCardBorder;
+  @apply border-border;
   margin: 12px 0;
 }
 
@@ -132,13 +134,13 @@
 
 .af-md th,
 .af-md td {
-  @apply border border-lightCardBorder dark:border-darkCardBorder;
+  @apply border border-border;
   padding: 6px 10px;
   text-align: left;
 }
 
 .af-md th {
-  @apply bg-lightCardBackgroundHover dark:bg-darkCardBackgroundHover;
+  @apply bg-surface-subtle;
   font-weight: 600;
 }
 
@@ -166,7 +168,7 @@
 
 /* code blocks */
 .af-md-code {
-  @apply border border-lightCardBorder bg-lightCardBackground dark:border-darkCardBorder dark:bg-darkCardBackground;
+  @apply border border-border bg-surface;
   width: 100%;
   margin: 0 0 8px;
   border-radius: 8px;
@@ -174,7 +176,7 @@
 }
 
 .af-md-code-toolbar {
-  @apply border-b border-lightCardBorder bg-lightCardBackgroundHover dark:border-darkCardBorder dark:bg-darkCardBackgroundHover;
+  @apply border-b border-border bg-surface-subtle;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -183,23 +185,23 @@
 }
 
 .af-md-code-language {
-  @apply text-xs font-medium text-lightInputIconColor dark:text-darkInputIconColor;
+  @apply text-xs font-medium text-text-muted;
 }
 
 .af-md-code-copy {
-  @apply h-6 rounded-default px-2 text-xs font-medium transition-colors text-lightInputIconColor dark:text-darkInputIconColor;
+  @apply h-6 rounded-default px-2 text-xs font-medium transition-colors text-text-muted;
 }
 
 .af-md-code-copy:hover {
-  @apply bg-lightSecondaryDarken text-lightInputText dark:bg-darkSecondaryLighten dark:text-darkInputText;
+  @apply bg-surface-hover text-text;
 }
 
 .af-md-code-copy:focus-visible {
-  @apply outline-none ring-[3px] ring-lightFocusRing dark:ring-darkFocusRing;
+  @apply outline-none ring-[3px] ring-ring;
 }
 
 .af-md-code-copy[data-copied] {
-  @apply text-lightSuccess dark:text-darkSuccess;
+  @apply text-success;
 }
 
 .af-md-code-body {
@@ -217,7 +219,7 @@
 
 .af-md-code-body code {
   display: block;
-  font-family: theme('fontFamily.mono');
+  font-family: var(--font-family-mono);
   white-space: pre;
 }
 
@@ -235,19 +237,11 @@
 .af-md-vega {
   width: 100%;
   margin: 0 0 8px;
-  --chart-text: theme('colors.lightInputText');
-  --chart-muted: theme('colors.lightInputIconColor');
-  --chart-grid: theme('colors.lightCardBorder');
-  --chart-baseline: theme('colors.lightInputBorder');
-  --chart-surface: theme('colors.lightCardBackground');
-}
-
-.dark .af-md-vega {
-  --chart-text: theme('colors.darkInputText');
-  --chart-muted: theme('colors.darkInputIconColor');
-  --chart-grid: theme('colors.darkCardBorder');
-  --chart-baseline: theme('colors.darkInputBorder');
-  --chart-surface: theme('colors.darkCardBackground');
+  --chart-text: var(--text);
+  --chart-muted: var(--text-muted);
+  --chart-grid: var(--border);
+  --chart-baseline: var(--border-control);
+  --chart-surface: var(--surface);
 }
 
 .af-md-vega .vega-embed {
@@ -256,7 +250,7 @@
 
 /* vega-tooltip appends its element to the body, so the "af" tooltip theme is global */
 #vg-tooltip-element.af-theme {
-  @apply rounded-default border-0 px-2 py-1.5 text-xs bg-lightDropdownOptionsBackground text-lightInputText shadow-popover dark:bg-darkDropdownOptionsBackground dark:text-darkInputText dark:shadow-darkPopover;
+  @apply rounded-default border-0 px-2 py-1.5 text-xs bg-surface-raised text-text shadow-popover;
   font-family: inherit;
 }
 
@@ -265,7 +259,7 @@
 }
 
 #vg-tooltip-element.af-theme td.key {
-  @apply pr-2 text-lightInputIconColor dark:text-darkInputIconColor;
+  @apply pr-2 text-text-muted;
 }
 
 #vg-tooltip-element.af-theme td.value {

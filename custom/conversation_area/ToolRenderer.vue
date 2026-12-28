@@ -11,16 +11,16 @@
         <IconX v-else-if="props.data.toolInfo.error" class="w-3 h-3" />
         <IconCheck v-else class="w-3 h-3" />
       </span>
-      <span class="max-w-[55%] shrink-0 truncate font-mono text-xs text-lightInputText dark:text-darkInputText">
+      <span class="max-w-[55%] shrink-0 truncate font-mono text-xs text-text">
         {{ props.data.toolInfo.toolName }}
       </span>
-      <span class="flex-1 min-w-0 truncate text-lightInputIconColor dark:text-darkInputIconColor" :title="props.data.toolInfo.toolInfo">
+      <span class="flex-1 min-w-0 truncate text-text-muted" :title="props.data.toolInfo.toolInfo">
         {{ props.data.toolInfo.toolInfo }}
       </span>
-      <span v-if="durationLabel" class="shrink-0 tabular-nums text-lightInputIconColor dark:text-darkInputIconColor">{{ durationLabel }}</span>
+      <span v-if="durationLabel" class="shrink-0 tabular-nums text-text-muted">{{ durationLabel }}</span>
       <IconChevronDown
         v-if="hasToolSections"
-        class="w-3.5 h-3.5 shrink-0 text-lightInputIconColor transition-transform duration-200 dark:text-darkInputIconColor"
+        class="w-3.5 h-3.5 shrink-0 text-text-muted transition-transform duration-200"
         :class="isInputOutputExpanded ? 'rotate-180' : 'rotate-0'"
       />
     </button>
@@ -32,15 +32,15 @@
             <section
               v-for="section in toolSections"
               :key="section.label"
-              class="overflow-hidden rounded-default border border-lightCardBorder bg-lightCardBackground dark:border-darkCardBorder dark:bg-darkCardBackground"
+              class="overflow-hidden rounded-default border border-border bg-surface"
             >
-              <header class="border-b border-lightCardBorder px-2.5 py-1.5 text-xs font-medium text-lightInputIconColor dark:border-darkCardBorder dark:text-darkInputIconColor">
+              <header class="border-b border-border px-2.5 py-1.5 text-xs font-medium text-text-muted">
                 {{ section.label }}
               </header>
-              <div class="select-all grid grid-cols-[auto,1fr] gap-x-3 gap-y-0.5 px-2.5 py-2 font-mono text-xs leading-5 text-lightTableText dark:text-darkTableText">
+              <div class="select-all grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 px-2.5 py-2 font-mono text-xs leading-5 text-text-secondary">
                 <template v-for="line in section.lines" :key="`${section.label}-${line.number}`">
-                  <span class="text-[0.7rem] text-lightInputPlaceholderText dark:text-darkInputPlaceholderText select-none">{{ line.number }}</span>
-                  <span class="whitespace-pre-wrap break-words">{{ line.content || ' ' }}</span>
+                  <span class="text-[0.7rem] text-text-faint select-none">{{ line.number }}</span>
+                  <span class="whitespace-pre-wrap wrap-break-word">{{ line.content || ' ' }}</span>
                 </template>
               </div>
             </section>
@@ -78,11 +78,11 @@
   });
   const statusClasses = computed(() => {
     if (isRunning.value) {
-      return 'text-lightInputIconColor dark:text-darkInputIconColor';
+      return 'text-text-muted';
     }
     return props.data.toolInfo.error
-      ? 'bg-lightDangerSoft text-lightDanger dark:bg-darkDangerSoft dark:text-darkDanger'
-      : 'bg-lightSuccessSoft text-lightSuccess dark:bg-darkSuccessSoft dark:text-darkSuccess';
+      ? 'bg-danger-soft text-danger'
+      : 'bg-success-soft text-success';
   });
   const toolSections = computed<IToolSection[]>(() => {
     const sections = [

@@ -85,7 +85,7 @@
     }
   ],
   "peerDependencies": {
-    "adminforth": "^4.21.0",
+    "adminforth": "^5.0.0",
     "@adminforth/mcp": "^3.2.0"
   }
 }

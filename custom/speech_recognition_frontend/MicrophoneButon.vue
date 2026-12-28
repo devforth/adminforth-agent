@@ -6,23 +6,22 @@
     <!-- One button for the whole voice flow: the icon shows the state, the label what a click does -->
     <button
       type="button"
-      class="flex h-[2.125rem] shrink-0 items-center justify-center rounded-full transition-colors duration-150
-        focus:outline-none focus-visible:ring-[3px] focus-visible:ring-lightFocusRing dark:focus-visible:ring-darkFocusRing"
+      class="flex h-8.5 shrink-0 items-center justify-center rounded-full transition-colors duration-150
+        focus:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring"
       :class="isAudioChatMode
         ? `w-40 gap-2 px-3 text-sm font-medium
-          bg-lightPrimary/10 text-lightInputText hover:bg-lightPrimary/15
-          dark:bg-darkPrimary/20 dark:text-darkInputText dark:hover:bg-darkPrimary/30`
-        : `w-[2.125rem] text-lightInputIconColor hover:bg-lightSecondaryDarken hover:text-lightInputText
-          dark:text-darkInputIconColor dark:hover:bg-darkSecondaryLighten dark:hover:text-darkInputText`"
+          bg-primary/10 text-text hover:bg-primary/15
+          dark:bg-primary/20 dark:hover:bg-primary/30`
+        : `w-8.5 text-text-muted hover:bg-surface-hover hover:text-text`"
       :title="$t(buttonTitle)"
       :aria-label="$t(buttonTitle)"
       @click="isGenerating ? stopCurrentGeneration() : toggleChatMode()"
     >
       <span
         class="flex h-5 items-center gap-[0.1rem]"
-        :class="isAudioChatMode ? 'text-lightPrimary dark:text-darkPrimary' : ''"
+        :class="isAudioChatMode ? 'text-primary' : ''"
       >
-        <span v-if="isGenerating" class="w-2.5 h-2.5 rounded-sm bg-current" />
+        <span v-if="isGenerating" class="w-2.5 h-2.5 rounded-xs bg-current" />
         <Spinner v-else-if="isPolling || microphoneButtonMode === 'transcribing'" class="w-4 h-4" />
         <AudioLines
           v-else

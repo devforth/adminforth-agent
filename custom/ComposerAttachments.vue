@@ -8,7 +8,7 @@
       <!-- natural proportions: a cropped square would be zoomed cropped too -->
       <ZoomableImage
         :src="attachment.url"
-        class="block max-h-14 max-w-28 rounded-default border border-lightInputBorder dark:border-darkInputBorder"
+        class="block max-h-14 max-w-28 rounded-default border border-border-control"
       />
       <Button
         variant="secondary"

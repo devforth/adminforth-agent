@@ -10,10 +10,8 @@
     <SteerQueue />
     <div
       class="af-agent-composer w-full flex flex-col rounded-xl border transition-colors duration-150
-        border-lightInputBorder bg-lightInputBackground hover:border-lightInputBorderHover
-        focus-within:border-lightInputFocusBorder focus-within:ring-[3px] focus-within:ring-lightInputFocusRing
-        dark:border-darkInputBorder dark:bg-darkInputBackground dark:hover:border-darkInputBorderHover
-        dark:focus-within:border-darkInputFocusBorder dark:focus-within:ring-darkInputFocusRing"
+        border-border-control bg-surface hover:border-border-control-hover
+        focus-within:border-primary focus-within:ring-[3px] focus-within:ring-ring"
     >
       <ComposerAttachments v-if="!agentStore.isAudioChatMode" />
       <textarea
@@ -24,9 +22,9 @@
         @input="autoResize"
         :class="[
           `block w-full px-3 pt-2.5 pb-1 resize-none overflow-hidden bg-transparent border-none text-sm leading-[22px]
-            focus:outline-none focus:ring-0
-            text-lightInputText placeholder:text-lightInputPlaceholderText dark:text-darkInputText dark:placeholder:text-darkInputPlaceholderText`,
-          { '!text-base': coreStore.isIos }
+            focus:outline-hidden focus:ring-0
+            text-text placeholder:text-text-faint`,
+          { 'text-base!': coreStore.isIos }
         ]"
         :placeholder="placeholderText"
         @keydown.enter.exact.prevent="sendMessage"
@@ -73,7 +71,7 @@
                 variant="ghost"
                 size="sm"
                 type="button"
-                :class="open && 'bg-lightSecondaryDarken text-lightInputText dark:bg-darkSecondaryLighten dark:text-darkInputText'"
+                :class="open && 'bg-surface-hover text-text'"
                 :aria-label="$t('Select mode')"
                 :aria-expanded="open"
                 :title="$t('Select mode')"
@@ -90,7 +88,7 @@
             >
               {{ mode.name }}
               <template v-if="mode.name === agentStore.activeModeName" #suffix>
-                <IconCheck class="w-4 h-4 text-lightPrimary dark:text-darkPrimary" />
+                <IconCheck class="w-4 h-4 text-primary" />
               </template>
             </DropdownMenuItem>
           </DropdownMenu>
@@ -130,7 +128,7 @@
               :aria-label="$t('Stop')"
               @click="stopCurrentRequest"
             >
-              <span class="w-2.5 h-2.5 rounded-sm bg-current" />
+              <span class="w-2.5 h-2.5 rounded-xs bg-current" />
             </Button>
           </template>
         </div>

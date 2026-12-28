@@ -4,7 +4,7 @@
       v-for="attachment in attachments"
       :key="attachment.url"
       :src="attachment.url"
-      class="max-w-48 max-h-24 rounded-default border border-lightInputBorder dark:border-darkInputBorder"
+      class="max-w-48 max-h-24 rounded-default border border-border-control"
       @error="agentStore.refreshAttachmentUrls()"
     />
   </div>

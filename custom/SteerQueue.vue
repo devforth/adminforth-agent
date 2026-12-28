@@ -15,15 +15,15 @@
       <div
         v-for="item in agentStore.steerQueue"
         :key="item.id"
-        class="flex items-center gap-2 rounded-lg border border-lightCardBorder bg-lightCardBackground py-1.5 pl-3 pr-1.5 shadow-popover dark:border-darkCardBorder dark:bg-darkCardBackground dark:shadow-darkPopover"
+        class="flex items-center gap-2 rounded-lg border border-border bg-surface py-1.5 pl-3 pr-1.5 shadow-popover"
       >
         <span
-          class="flex-1 min-w-0 truncate text-sm text-lightInputText dark:text-darkInputText"
+          class="flex-1 min-w-0 truncate text-sm text-text"
           :title="item.text"
         >
           {{ item.text }}
         </span>
-        <span class="shrink-0 text-xs text-lightInputPlaceholderText dark:text-darkInputPlaceholderText">
+        <span class="shrink-0 text-xs text-text-faint">
           {{ $t('queued') }}
         </span>
         <Button

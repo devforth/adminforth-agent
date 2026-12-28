@@ -5,14 +5,13 @@
     :class="[
       hasVegaLite && 'w-full',
       props.role === 'user'
-        ? 'self-end max-w-[82%] mr-4 px-3 py-2 rounded-xl rounded-br [&_p]:leading-5 bg-lightSecondaryDarken dark:bg-darkSecondaryLighten'
+        ? 'self-end max-w-[82%] mr-4 px-3 py-2 rounded-xl rounded-br [&_p]:leading-5 bg-surface-hover'
         : 'self-start max-w-full px-4',
-      props.editMode ? `w-full max-w-[calc(100%-2rem)] flex-col items-stretch py-3 border bg-lightInputBackground border-lightInputFocusBorder ring-[3px] ring-lightInputFocusRing
-        dark:bg-darkInputBackground dark:border-darkInputFocusBorder dark:ring-darkInputFocusRing` : ''
+      props.editMode ? `w-full max-w-[calc(100%-2rem)] flex-col items-stretch py-3 border bg-surface border-primary ring-[3px] ring-ring` : ''
     ]"
   >
     <MarkdownContent
-      class="w-full max-w-full text-lightListTableText dark:text-darkListTableText"
+      class="w-full max-w-full text-text-secondary"
       v-if="content && !props.editMode"
       :content="content"
       :final="isFinished"
@@ -20,7 +19,7 @@
     <template v-if="props.editMode">
       <textarea
         v-model="agentStore.userMessageInput"
-        class="w-full min-h-24 resize-y bg-transparent text-sm text-lightInputText dark:text-darkInputText border-none focus:outline-none focus:ring-0 p-0"
+        class="w-full min-h-24 resize-y bg-transparent text-sm text-text border-none focus:outline-hidden focus:ring-0 p-0"
         @keydown.esc.prevent="agentStore.cancelEditMessage"
       />
       <EditActionButtons

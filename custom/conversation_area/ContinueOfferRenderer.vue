@@ -2,13 +2,13 @@
   <div
     v-if="!dismissed"
     class="af-agent-continue-offer mx-4 my-2 max-w-[min(34rem,calc(100%-2rem))] z-20 rounded-lg border p-3.5
-      border-lightWarningBorder bg-lightWarningSoft dark:border-darkWarningBorder dark:bg-darkWarningSoft"
+      border-warning-border bg-warning-soft"
   >
     <div class="flex items-start gap-2.5">
-      <IconHourglass class="mt-0.5 h-4 w-4 shrink-0 text-lightWarning dark:text-darkWarning" />
+      <IconHourglass class="mt-0.5 h-4 w-4 shrink-0 text-warning" />
       <div class="min-w-0 flex-1">
-        <h3 class="text-sm font-semibold leading-5 text-lightCardTitle dark:text-darkCardTitle">{{ $t('The agent paused') }}</h3>
-        <p class="text-[0.8125rem] leading-5 text-lightCardDescription dark:text-darkCardDescription">
+        <h3 class="text-sm font-semibold leading-5 text-text">{{ $t('The agent paused') }}</h3>
+        <p class="text-[0.8125rem] leading-5 text-text-muted">
           {{ $t('This task did not fit into one reply. Continue to let the agent do the rest.') }}
         </p>
       </div>

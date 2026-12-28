@@ -2,7 +2,7 @@
   <div
     v-for="(height, index) in lineHeights"
     :key="index"
-    class="bg-current w-[0.2rem] rounded-sm transition-all duration-100 ease-out"
+    class="bg-current w-[0.2rem] rounded-xs transition-all duration-100 ease-out"
     :style="{ height }"
   />
 </template>

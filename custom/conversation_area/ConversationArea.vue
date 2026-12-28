@@ -5,10 +5,10 @@
   <div 
     v-if="agentStore.isSessionHistoryOpen"
     @click="agentStore.setSessionHistoryOpen(false)"
-    class="absolute z-10 h-full w-full bg-lightScrim dark:bg-darkScrim"
+    class="absolute z-10 h-full w-full bg-scrim"
   >
   </div>
-  <div class="relative flex-1 min-h-0 overflow-hidden [container-type:size]" @click="recalculateScroll()">
+  <div class="relative flex-1 min-h-0 overflow-hidden @container-size" @click="recalculateScroll()">
     <CustomAutoScrollContainer
       v-if="showScrollContainer"
       class="relative h-full flex flex-col overflow-y-auto translate-x-[-50%] left-1/2"
@@ -47,30 +47,28 @@
         v-if="props.messages.length === 0"
         class="absolute inset-0 flex flex-col items-center justify-center px-7 pb-10 text-center"
       >
-        <div class="flex items-center justify-center w-11 h-11 rounded-xl bg-lightPrimary/10 text-lightPrimary dark:bg-darkPrimary/15 dark:text-darkPrimary">
+        <div class="flex items-center justify-center w-11 h-11 rounded-xl bg-primary/10 text-primary dark:bg-primary/15">
           <IconSparkles class="w-6 h-6" />
         </div>
-        <h2 class="mt-4 text-lg font-semibold tracking-tight text-lightNavbarText dark:text-darkNavbarText">
+        <h2 class="mt-4 text-lg font-semibold tracking-tight text-text-secondary">
           {{ $t('How can I help?') }}
         </h2>
-        <p class="mt-1.5 max-w-xs text-sm leading-relaxed text-lightInputIconColor dark:text-darkInputIconColor">
+        <p class="mt-1.5 max-w-xs text-sm leading-relaxed text-text-muted">
           {{ $t('Ask about your data, build charts or update records.') }}
         </p>
         <div v-if="suggestions.length" class="mt-7 w-full max-w-sm flex flex-col gap-2 text-left">
-          <p class="pl-0.5 text-xs font-medium text-lightInputIconColor dark:text-darkInputIconColor">{{ $t('Try asking') }}</p>
+          <p class="pl-0.5 text-xs font-medium text-text-muted">{{ $t('Try asking') }}</p>
           <button
             v-for="suggestion in suggestions"
             :key="suggestion"
             type="button"
             class="group flex items-center gap-2.5 w-full px-3 py-2.5 rounded-lg border text-sm text-left transition-colors duration-150
-              border-lightCardBorder bg-lightCardBackground text-lightNavbarText hover:bg-lightCardBackgroundHover
-              focus:outline-none focus-visible:ring-[3px] focus-visible:ring-lightFocusRing
-              dark:border-darkCardBorder dark:bg-darkCardBackground dark:text-darkNavbarText dark:hover:bg-darkCardBackgroundHover
-              dark:focus-visible:ring-darkFocusRing"
+              border-border bg-surface text-text-secondary hover:bg-surface-subtle
+              focus:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring"
             @click="applySuggestion(suggestion)"
           >
             <span class="flex-1 min-w-0">{{ suggestion }}</span>
-            <IconArrowRight class="w-4 h-4 shrink-0 text-lightInputIconColor transition-transform duration-150 group-hover:translate-x-0.5 dark:text-darkInputIconColor" />
+            <IconArrowRight class="w-4 h-4 shrink-0 text-text-muted transition-transform duration-150 group-hover:translate-x-0.5" />
           </button>
         </div>
       </div>
@@ -86,11 +84,10 @@
       <button 
         v-if="showScrollToBottomButton" 
         @click="scrollContainer.scrollToBottom();"
-        class="absolute z-10 bottom-8 left-1/2 -translate-x-1/2 flex items-center justify-center gap-0.5 w-[2.125rem] h-[2.125rem] rounded-full border
-          border-lightInputBorder bg-lightInputBackground text-lightInputIconColor shadow-popover hover:text-lightInputText
-          focus:outline-none focus-visible:ring-[3px] focus-visible:ring-lightFocusRing
-          dark:border-darkInputBorder dark:bg-darkInputBackground dark:text-darkInputIconColor dark:shadow-darkPopover dark:hover:text-darkInputText
-          dark:focus-visible:ring-darkFocusRing"
+        class="absolute z-10 bottom-8 left-1/2 -translate-x-1/2 flex items-center justify-center gap-0.5 w-8.5 h-8.5 rounded-full border
+          border-border-control bg-surface text-text-muted shadow-popover hover:text-text
+          focus:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring
+         "
         :class="{ 'w-12': showAnimationInScrollToBottomButton }"
         :aria-label="$t('Scroll to the latest message')"
       >

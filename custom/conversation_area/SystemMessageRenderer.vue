@@ -19,7 +19,7 @@
 import { RESERVED_SYSTEM_MESSAGE_CONTENT } from '../composables/agentStore/constants';
 import { IconPhone, IconPhoneOff } from '@iconify-prerendered/vue-lucide';
 
-const TEXT_CLASSES = 'flex items-center justify-center text-center text-sm italic text-lightInputIconColor dark:text-darkInputIconColor';
+const TEXT_CLASSES = 'flex items-center justify-center text-center text-sm italic text-text-muted';
 
 const props = defineProps<{ 
   message: string

@@ -1,7 +1,7 @@
 <template>
   <Button
     variant="secondary"
-    :class="{ 'bg-lightButtonGroupActiveBackground hover:bg-lightButtonGroupActiveBackground dark:bg-darkButtonGroupActiveBackground dark:hover:bg-darkButtonGroupActiveBackground': agentStore.isChatOpen }"
+    :class="{ 'bg-surface-fill hover:bg-surface-fill': agentStore.isChatOpen }"
     :aria-expanded="agentStore.isChatOpen"
     @click="agentStore.setIsChatOpen(!agentStore.isChatOpen)"
   >
@@ -13,8 +13,8 @@
     <div 
       ref="chatSurface"
       id="adminforth-agent-chat-surface"
-      class="fixed top-0 right-0 z-40 flex h-screen border-l border-lightNavbarBorder bg-lightNavbar dark:border-darkNavbarBorder dark:bg-darkNavbar"
-      :class="[agentStore.isChatOpen ? 'translate-x-0' : 'translate-x-full', !agentStore.isTeleportedToBody && !agentStore.isFullScreen ? 'shadow-popover dark:shadow-darkPopover' : '']"
+      class="fixed top-0 right-0 z-40 flex h-screen border-l border-border bg-page"
+      :class="[agentStore.isChatOpen ? 'translate-x-0' : 'translate-x-full', !agentStore.isTeleportedToBody && !agentStore.isFullScreen ? 'shadow-popover' : '']"
       :style="{ width: agentStore.isFullScreen ? '100%' : agentStore.chatWidth + 'rem' }"
       @dragenter="onFileDragEnter"
       @dragover="onFileDragOver"
@@ -23,16 +23,15 @@
     > 
       <div
         v-if="isDraggingFiles"
-        class="af-agent-drop-overlay pointer-events-none absolute inset-0 z-50 p-2 bg-lightNavbar dark:bg-darkNavbar"
+        class="af-agent-drop-overlay pointer-events-none absolute inset-0 z-50 p-2 bg-page"
       >
         <div
           class="h-full flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed text-sm
-            border-lightDropzoneBorderDragging bg-lightDropzoneBackgroundDragging text-lightDropzoneIcon
-            dark:border-darkDropzoneBorderDragging dark:bg-darkDropzoneBackgroundDragging dark:text-darkDropzoneIcon"
+            border-primary bg-primary-soft text-text-muted"
         >
           <span
             class="flex items-center justify-center w-9 h-9 rounded-lg border
-              border-lightDropzoneBorder bg-lightDropzoneBackgroundHover dark:border-darkDropzoneBorder dark:bg-darkDropzoneBackgroundHover"
+              border-border-control bg-surface-hover"
           >
             <IconImagePlus class="w-5 h-5" />
           </span>

@@ -2,7 +2,7 @@
   <div class="relative flex flex-col w-full group/msg">
     <div
       v-if="message.role === 'user' && message.metadata?.steer && !isBeingEditedTurn"
-      class="self-end mr-4 mb-0.5 text-xs italic text-lightInputPlaceholderText dark:text-darkInputPlaceholderText"
+      class="self-end mr-4 mb-0.5 text-xs italic text-text-faint"
     >
       {{ $t('Steering instruction') }}
     </div>
