@@ -1,4 +1,7 @@
-import { AIMessage } from '@langchain/core/messages';
+import { BaseChatModel } from '@langchain/core/language_models/chat_models';
+import { AIMessage, AIMessageChunk } from '@langchain/core/messages';
+import { ChatGenerationChunk, type ChatResult } from '@langchain/core/outputs';
+import { createAgent } from 'langchain';
 import { createSequenceDebugCollector, createSequenceDebugMiddleware, type SequenceDebug, type SequenceDebugModelCallSink } from '../llm/middleware/sequenceDebug.js';
 
 // The token counts are a debug metric: they must stay quiet and offline for models js-tiktoken does not know.
@@ -79,5 +82,64 @@ describe('createSequenceDebugCollector', () => {
 
     expect(collector.getHistory().map((entry) => entry.sequenceId)).toEqual([1, 2, 3]);
     expect(beforeApproval).toHaveLength(2);
+  });
+});
+
+// The Gemini adapter streams its chunks without usage and sends the final usageMetadata of Gemini in an empty last chunk.
+class UsageInLastChunkModel extends BaseChatModel {
+  _llmType() {
+    return 'usage-in-last-chunk';
+  }
+
+  bindTools() {
+    return this;
+  }
+
+  async *_streamResponseChunks() {
+    const messages = [
+      new AIMessageChunk({ content: 'Hello ' }),
+      new AIMessageChunk({ content: 'world' }),
+      new AIMessageChunk({
+        content: '',
+        usage_metadata: {
+          input_tokens: 16203,
+          output_tokens: 1431,
+          total_tokens: 17634,
+          input_token_details: { cache_read: 14114 },
+          output_token_details: { reasoning: 1268 },
+        },
+      }),
+    ];
+    for (const message of messages) {
+      yield new ChatGenerationChunk({ text: message.text, message });
+    }
+  }
+
+  async _generate(): Promise<ChatResult> {
+    throw new Error('the agent must stream');
+  }
+}
+
+it('records the usage of a streamed Gemini answer once, as Gemini reports it', async () => {
+  const collector = createSequenceDebugCollector();
+  const agent = createAgent({
+    model: new UsageInLastChunkModel({}),
+    tools: [],
+    middleware: [createSequenceDebugMiddleware(collector)],
+  });
+
+  const stream = await agent.stream({ messages: [{ role: 'user', content: 'hi' }] }, { streamMode: ['messages', 'updates'] });
+  for await (const _ of stream);
+  collector.flush();
+
+  expect(collector.getHistory()).toHaveLength(1);
+  expect(collector.getHistory()[0]).toMatchObject({
+    text: 'Hello world',
+    promptTokens: 16203,
+    cachedInputTokens: 14114,
+    uncachedInputTokens: 2089,
+    outputTokens: 1431,
+    reasoningTokens: 1268,
+    estimated: false,
   });
 });
