@@ -19,6 +19,7 @@ import type { AgentToolProvider, AgentToolSet } from "../tools/agentToolProvider
 import type { AgentRuntimeRunInput, AgentTurnModels } from "./agentModels.js";
 import { contextSchema, toLangchainAgentContext, type AgentContext } from "./agentContext.js";
 import { createLegacySystemMessagesMiddleware } from "./middleware/legacySystemMessages.js";
+import { createUnansweredToolCallsMiddleware } from "./middleware/unansweredToolCalls.js";
 import { buildDynamicSystemPrompt } from "../domain/systemPrompt.js";
 
 function createApprovalMiddleware(toolSet: AgentToolSet) {
@@ -87,6 +88,7 @@ export class AgentRuntime {
       const middleware = [
         createSteerMiddleware(this.options.steerBuffer),
         createLegacySystemMessagesMiddleware(),
+        createUnansweredToolCallsMiddleware(),
         createMcpToolsMiddleware(toolSet.dynamicTools, adminforth, input.models.midConversationToolMessage),
         createApprovalMiddleware(toolSet),
         dynamicPromptMiddleware,
