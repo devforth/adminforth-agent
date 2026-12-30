@@ -6,6 +6,7 @@ import type { SteerBuffer } from "../../domain/steerBuffer.js";
 
 const steerContextSchema = z.object({
   sessionId: z.string(),
+  userLanguage: z.custom<Promise<unknown>>().optional(),
   emit: z.custom<AgentEventEmitter>().optional(),
 });
 
@@ -25,7 +26,11 @@ export function createSteerMiddleware(steerBuffer: SteerBuffer) {
     name: "SteerMiddleware",
     contextSchema: steerContextSchema,
     async beforeModel(_state, runtime) {
-      const { sessionId, emit } = runtime.context;
+      const { sessionId, userLanguage, emit } = runtime.context;
+      // the model call waits for it too, and a steer sent meanwhile has to reach that call
+      await userLanguage;
+      // stopped meanwhile: the steers belong to the next turn
+      runtime.signal?.throwIfAborted();
       const steers = steerBuffer.drain(sessionId);
       if (steers.length === 0) {
         return;

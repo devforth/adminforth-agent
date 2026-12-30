@@ -122,7 +122,7 @@ function buildRuntime(opts: { adapterMiddleware?: boolean } = {}) {
         sessionId: input.sessionId,
         turnId: 't1',
         adminPublicOrigin: 'https://admin.example',
-        userLanguage: input.userLanguage as any,
+        userLanguage: Promise.resolve(input.userLanguage) as any,
         chatSurface: input.chatSurface,
       },
       observability: { sequenceDebugSink: createSequenceDebugCollector() },

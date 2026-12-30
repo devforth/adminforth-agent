@@ -36,7 +36,7 @@ describe('SteerBuffer', () => {
 });
 
 describe('createSteerMiddleware beforeModel', () => {
-  function runtimeWith(context: { sessionId: string; emit?: (event: any) => void }) {
+  function runtimeWith(context: { sessionId: string; userLanguage?: Promise<unknown>; emit?: (event: any) => void }) {
     return { context } as any;
   }
 
@@ -52,6 +52,28 @@ describe('createSteerMiddleware beforeModel', () => {
 
     expect(result).toBeUndefined();
     expect(events).toEqual([]);
+  });
+
+  it('takes a steer sent while the language of the user is being detected', async () => {
+    const buffer = new SteerBuffer();
+    let detected!: (language: null) => void;
+    const userLanguage = new Promise<null>((resolve) => { detected = resolve; });
+    const result = createSteerMiddleware(buffer).beforeModel!({} as any, runtimeWith({ sessionId: 's1', userLanguage }));
+
+    buffer.add('s1', 'focus on 2024 orders');
+    detected(null);
+
+    expect((await result as any).messages).toHaveLength(1);
+  });
+
+  it('leaves the steers to the next turn when it was stopped meanwhile', async () => {
+    const buffer = new SteerBuffer();
+    buffer.add('s1', 'for the next turn');
+    const middleware = createSteerMiddleware(buffer) as any;
+
+    await expect(middleware.beforeModel({}, { context: { sessionId: 's1' }, signal: AbortSignal.abort() })).rejects.toThrow();
+
+    expect(buffer.drain('s1')).toHaveLength(1);
   });
 
   it('drains buffered steers into user messages and emits steer-applied', async () => {

@@ -75,14 +75,18 @@ export class AgentRuntime {
       const sequenceDebugSink = input.observability.sequenceDebugSink as SequenceDebugCollector;
       const usernameField = adminforth.config.auth!.usernameField;
       const dynamicPromptMiddleware = dynamicSystemPromptMiddleware<AgentContext>(
-        (_state, runtime) =>
-          buildDynamicSystemPrompt({
+        async (_state, runtime) => {
+          const userLanguage = await runtime.context.userLanguage;
+          // stopped meanwhile: not every adapter checks the signal before it sends the request
+          runtime.signal?.throwIfAborted();
+          return buildDynamicSystemPrompt({
             adminUser: runtime.context.adminUser,
             usernameField,
             userTimeZone: runtime.context.userTimeZone,
-            userLanguage: runtime.context.userLanguage,
+            userLanguage,
             chatSurface: runtime.context.chatSurface,
-          }),
+          });
+        },
       );
       const maxModelCalls = this.options.maxModelCallsPerTurn ?? DEFAULT_MAX_MODEL_CALLS_PER_TURN;
       const middleware = [
@@ -120,6 +124,8 @@ export class AgentRuntime {
         middleware,
       });
 
+      // stopped before the start: a run would still write its input to the thread
+      input.context.abortSignal?.throwIfAborted();
       const stream = await agent.stream(input.input as any, {
         streamMode: ["messages", "updates"],
         // The call budget ends the turn; this is only a backstop. A model call takes ~5-6

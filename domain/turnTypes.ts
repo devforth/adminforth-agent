@@ -27,7 +27,8 @@ export type PendingInterrupt = {
 /** The user's answer to a pending approval. `interruptId` tells which one: the thread may wait on another by now. */
 export type ApprovalAnswer = {
   decision: "approve" | "reject";
-  interruptId: string;
+  /** Missing when the page was opened before the server got this field. */
+  interruptId?: string;
 };
 
 /**
@@ -87,7 +88,8 @@ export type AgentTurnContext = {
   currentPage?: CurrentPageContext;
   chatSurface?: string;
   adminPublicOrigin: string;
-  userLanguage?: DetectedLanguage | null;
+  /** A promise: the detection takes a second, and the user message has to be in the thread before it ends. */
+  userLanguage?: Promise<DetectedLanguage | null>;
 };
 
 export type AgentTurnObservability = {

@@ -1,3 +1,4 @@
+import { jest } from '@jest/globals';
 import { RunTurnUseCase, buildResumeValue } from '../application/runTurnUseCase.js';
 import { SteerBuffer } from '../domain/steerBuffer.js';
 import type { AgentStreamChunk, PendingInterrupt } from '../domain/turnTypes.js';
@@ -252,7 +253,7 @@ describe('RunTurnUseCase.handleTurn', () => {
     expect(llm.calls[0].input.messages).toEqual([{ role: 'user', content: 'hi', attachments: [] }]);
     expect(llm.calls[0].systemPrompt).toBe('SYS');
     // The per-turn half travels in the context, to be rebuilt on every model call.
-    expect(llm.calls[0].context.userLanguage).toEqual({
+    expect(await llm.calls[0].context.userLanguage).toEqual({
       language: 'Ukrainian',
       code: 'UK',
       ambiguous: false,
@@ -273,11 +274,20 @@ describe('RunTurnUseCase.handleTurn', () => {
 
     // Detection ran once, for the original message — not again for the approval.
     expect(llm.detectLanguageCalls).toHaveLength(1);
-    expect(llm.calls[1].context.userLanguage).toEqual({
+    expect(await llm.calls[1].context.userLanguage).toEqual({
       language: 'Ukrainian',
       code: 'UK',
       ambiguous: false,
     });
+  });
+
+  it('starts the run before the language is known, so a stop during the detection keeps the message', async () => {
+    const { useCase, llm } = buildUseCase({ streamFor: () => streamOf(text('ok')) });
+    llm.detectLanguage = () => new Promise(() => {});
+
+    await useCase.handleTurn(makeInput().input as any);
+
+    expect(llm.calls[0].input.messages[0].content).toBe('hi');
   });
 
   it('re-detects the language on the next turn (a user may switch languages mid-session)', async () => {
@@ -302,7 +312,7 @@ describe('RunTurnUseCase.handleTurn', () => {
     }
     await useCase.handleTurn(makeInput({ prompt: '', attachments: [{ filePath: 'a.png', token: 'valid' }] }).input as any);
 
-    expect(llm.calls.map((call) => call.context.userLanguage)).toEqual([ukrainian, ukrainian, ukrainian, english, english]);
+    expect(await Promise.all(llm.calls.map((call) => call.context.userLanguage))).toEqual([ukrainian, ukrainian, ukrainian, english, english]);
   });
 
   it('emits reasoning deltas but excludes reasoning from the persisted response', async () => {
@@ -542,7 +552,7 @@ describe('RunTurnUseCase.handleTurn', () => {
     }).input as any);
 
     expect(llm.detectLanguageCalls).toHaveLength(0);
-    expect(llm.calls[0].context.userLanguage).toBeNull();
+    expect(await llm.calls[0].context.userLanguage).toBeNull();
   });
 
   it('rejects an attachment without a valid token before creating the turn', async () => {
@@ -763,7 +773,7 @@ describe('RunTurnUseCase — a new message while an approval is pending', () => 
     await useCase.handleTurn(makeInput({ prompt: 'забудь' }).input as any);
 
     expect(llm.detectLanguageCalls).toHaveLength(1);
-    expect(llm.calls[0].context.userLanguage).toEqual({
+    expect(await llm.calls[0].context.userLanguage).toEqual({
       language: 'Ukrainian',
       code: 'UK',
       ambiguous: false,
@@ -817,4 +827,125 @@ describe('RunTurnUseCase.getPendingApprovals', () => {
     // the implicit reject in `prepareTurn` keeps the session recoverable.
     expect(await useCase.getPendingApprovals('s1')).toEqual([]);
   });
+});
+
+describe('the queue of a session', () => {
+  const MINUTE = 60_000;
+  const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  beforeEach(() => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  /** Sends the prompts together and returns which turns the model runs or has finished. */
+  function sendAll(turns: Record<string, () => AsyncIterable<AgentStreamChunk>>) {
+    const log: string[] = [];
+    const { useCase } = buildUseCase({
+      streamFor: async function* (_call, { input }) {
+        const prompt = input.messages[0].content;
+        log.push(`start ${prompt}`);
+        yield* turns[prompt]();
+        log.push(`end ${prompt}`);
+      },
+    });
+    for (const prompt of Object.keys(turns)) {
+      void useCase.handleTurn(makeInput({ prompt }).input as any);
+    }
+    return log;
+  }
+
+  it('waits for a long turn that still works', async () => {
+    const slow = async function* () {
+      for (let i = 0; i < 5; i++) {
+        await pause(1.5 * MINUTE);
+        yield text('.');
+      }
+    };
+    const log = sendAll({ first: slow, second: slow, third: () => streamOf(text('ok')) });
+
+    await jest.advanceTimersByTimeAsync(20 * MINUTE);
+
+    expect(log).toEqual(['start first', 'end first', 'start second', 'end second', 'start third', 'end third']);
+  });
+
+  it('waits for a turn that is silent for some minutes', async () => {
+    const silent = async function* () {
+      await pause(10 * MINUTE);
+      yield text('.');
+    };
+    const log = sendAll({ first: silent, second: () => streamOf(text('ok')) });
+
+    await jest.advanceTimersByTimeAsync(11 * MINUTE);
+
+    expect(log).toEqual(['start first', 'end first', 'start second', 'end second']);
+  });
+
+  it('gives a stopped turn time to end when the next one comes long after the limit', async () => {
+    const log: string[] = [];
+    const { useCase } = buildUseCase({
+      streamFor: async function* (_call, { input, context }) {
+        const prompt = input.messages[0].content;
+        log.push(`start ${prompt}`);
+        if (prompt === 'first') {
+          await new Promise<void>((resolve) => context.abortSignal!.addEventListener('abort', () => resolve()));
+          await pause(2000);
+        }
+        yield text('.');
+      },
+    });
+    void useCase.handleTurn(makeInput({ prompt: 'first' }).input as any).then(() => log.push('end first'));
+    await jest.advanceTimersByTimeAsync(20 * MINUTE);
+    void useCase.handleTurn(makeInput({ prompt: 'second' }).input as any);
+    await jest.advanceTimersByTimeAsync(10_000);
+
+    expect(log).toEqual(['start first', 'end first', 'start second']);
+  });
+
+  it('stops a hung turn and runs the waiting ones in their order', async () => {
+    const log: string[] = [];
+    let hungSignal: AbortSignal | undefined;
+    const { useCase } = buildUseCase({
+      streamFor: async function* (_call, { input, context }) {
+        const prompt = input.messages[0].content;
+        log.push(`start ${prompt}`);
+        if (prompt === 'first') {
+          hungSignal = context.abortSignal;
+          await new Promise(() => {});
+        }
+        await pause(MINUTE);
+        yield text('.');
+        log.push(`end ${prompt}`);
+      },
+    });
+    // sent at different parts of a second, so their timers fire in another order
+    for (const [prompt, wait] of [['first', 900], ['second', 200], ['third', 0]] as const) {
+      void useCase.handleTurn(makeInput({ prompt }).input as any);
+      await jest.advanceTimersByTimeAsync(wait);
+    }
+
+    await jest.advanceTimersByTimeAsync(14 * MINUTE);
+    expect(log).toEqual(['start first']);
+    expect(hungSignal?.aborted).toBe(false);
+    await jest.advanceTimersByTimeAsync(5 * MINUTE);
+    expect(hungSignal?.aborted).toBe(true);
+    expect(log).toEqual(['start first', 'start second', 'end second', 'start third', 'end third']);
+  });
+});
+
+it('a turn that was stopped does not change the language of the next one', async () => {
+  let finishDetection = (_language: unknown) => {};
+  const { useCase, llm } = buildUseCase({ streamFor: () => streamOf(text('ok')) });
+  llm.detectLanguage = () => new Promise((resolve) => { finishDetection = resolve; });
+  const abortController = new AbortController();
+  await useCase.handleTurn(makeInput({ prompt: 'привіт', abortSignal: abortController.signal }).input as any);
+  abortController.abort();
+  finishDetection({ language: 'Ukrainian', code: 'uk', ambiguous: false });
+
+  llm.detectLanguage = async () => null;
+  await useCase.handleTurn(makeInput({ prompt: 'ok' }).input as any);
+
+  expect(await llm.calls.at(-1).context.userLanguage).toBeNull();
 });

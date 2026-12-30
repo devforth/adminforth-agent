@@ -157,4 +157,43 @@ describe.each([
     expect(stopped.aborted).toBe(true);
     expect(next).toMatchObject({ text: 'done', failed: false });
   });
+
+  it('are refused at once while the first answer still runs', async () => {
+    let finishTool = (_result: string) => {};
+    let toolStarted = () => {};
+    const started = new Promise<void>((resolve) => { toolStarted = resolve; });
+    const { executed, send, approveShown } = buildChat(['create_record'], hasPersistentCheckpointer, () => {
+      toolStarted();
+      return new Promise<string>((resolve) => { finishTool = resolve; });
+    });
+    await send({ prompt: 'create it' });
+    const approve = approveShown();
+    const first = approve();
+    await started;
+
+    await expect(approve()).rejects.toThrow(/No pending approval/);
+
+    finishTool('ok');
+    await first;
+    expect(executed).toEqual(['create_record']);
+  });
+
+  it('work without the id of the interrupt, as from a page opened before an update', async () => {
+    const { executed, send } = buildChat(['create_record'], hasPersistentCheckpointer);
+    await send({ prompt: 'create it' });
+
+    await send({ approval: { decision: 'approve' } });
+
+    expect(executed).toEqual(['create_record']);
+    await expect(send({ approval: { decision: 'approve' } })).rejects.toThrow(/No pending approval/);
+  });
+
+  it('without the id never approve an action that was not shown', async () => {
+    const { executed, send } = buildChat(['create_record', 'delete_record'], hasPersistentCheckpointer);
+    await send({ prompt: 'create it, then delete the old one' });
+
+    await Promise.allSettled([send({ approval: { decision: 'approve' } }), send({ approval: { decision: 'approve' } })]);
+
+    expect(executed).toEqual(['create_record']);
+  });
 });

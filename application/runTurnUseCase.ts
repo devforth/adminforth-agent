@@ -24,6 +24,20 @@ import type {
 
 type AgentMode = PluginOptions["modes"][number];
 
+/** A turn without any event for this long is stopped when the next one of its session waits. Model SDKs give up after 10 minutes. */
+const MAX_SILENT_TURN_MS = 15 * 60_000;
+/** A stopped turn that does not end in this time is left alone. */
+const STOP_GRACE_MS = 5_000;
+const APPROVAL_ANSWERED_ERROR = "No pending approval found, it was already answered. Reload the page to see the current state of the chat.";
+
+type SessionTurn = {
+  /** Never rejects. */
+  end: Promise<void>;
+  /** Time of the last event, Infinity while it waits for the turn before it. */
+  activeAt: number;
+  stop: AbortController;
+};
+
 type PreparedTurn = {
   prompt: string;
   /** Storage paths of the images sent with the prompt. */
@@ -132,8 +146,10 @@ export type RunTurnUseCaseDeps = {
 export class RunTurnUseCase {
   private readonly pendingInterrupts = new Map<string, PendingInterrupt[]>();
   private readonly lastDetectedLanguage = new Map<string, DetectedLanguage>();
-  /** The end of the last started turn of each session, it never rejects. */
-  private readonly lastTurnEnds = new Map<string, Promise<void>>();
+  /** The newest running or waiting turn of each session. */
+  private readonly lastTurns = new Map<string, SessionTurn>();
+  /** Interrupts whose answer waits or runs, a second answer to them is refused at once. */
+  private readonly answeredInterrupts = new Set<string>();
 
   constructor(private readonly deps: RunTurnUseCaseDeps) {}
 
@@ -338,8 +354,8 @@ export class RunTurnUseCase {
         input.adminPublicOrigin,
       );
       // Another tab may have answered already, and the agent may even wait on the next action by now.
-      if (!resumeInterrupts.some(({ id }) => id === approval.interruptId)) {
-        throw new Error("No pending approval found, it was already answered. Reload the page to see the current state of the chat.");
+      if (!resumeInterrupts.some(({ id }) => id === (approval.interruptId ?? id))) {
+        throw new Error(APPROVAL_ANSWERED_ERROR);
       }
       const resumeState = await this.deps.sessions.getResumeState(input.sessionId);
       turnId = resumeState.turnId;
@@ -398,14 +414,12 @@ export class RunTurnUseCase {
         previousUserMessages: prepared.previousUserMessages,
       })
       .catch((error) => {
-        if (prepared.context.abortSignal?.aborted || isAbortError(error)) {
-          throw error;
-        }
         logger.warn(`Failed to detect user language: ${getErrorMessage(error)}`);
         return null;
       });
 
-    if (!detected || detected.ambiguous) {
+    // a stopped turn can get its answer when the next one runs already
+    if (!detected || detected.ambiguous || prepared.context.abortSignal?.aborted) {
       return lastLanguage;
     }
 
@@ -440,7 +454,7 @@ export class RunTurnUseCase {
   }
 
   private async runAgentTurn(prepared: PreparedTurn): Promise<{ text: string }> {
-    const userLanguage = await this.resolveUserLanguage(prepared);
+    const userLanguage = this.resolveUserLanguage(prepared);
     const streamInput = prepared.resume
       ? {
           resume: buildResumeValue({
@@ -512,9 +526,6 @@ export class RunTurnUseCase {
       if (!interrupted) {
         this.deps.steerBuffer.clear(prepared.sessionId);
       }
-      if (!this.deps.hasPersistentCheckpointer && !interrupted) {
-        this.pendingInterrupts.delete(prepared.sessionId);
-      }
     }
   }
 
@@ -527,14 +538,57 @@ export class RunTurnUseCase {
     input: RunAndPersistAgentResponseInput,
   ): Promise<RunAndPersistAgentResponseResult> {
     const { sessionId } = input;
-    const turn = Promise.resolve(this.lastTurnEnds.get(sessionId)).then(() => this.runTurn(input));
-    const turnEnd = turn.catch(() => {}).then(() => {
-      if (this.lastTurnEnds.get(sessionId) === turnEnd) {
-        this.lastTurnEnds.delete(sessionId);
+    const interruptId = input.approval?.interruptId;
+    // an answer without an id could hit the next approval of the running turn
+    if (input.approval && (interruptId ? this.answeredInterrupts.has(interruptId) : this.lastTurns.has(sessionId))) {
+      throw new Error(APPROVAL_ANSWERED_ERROR);
+    }
+    if (interruptId) {
+      this.answeredInterrupts.add(interruptId);
+    }
+    const stop = new AbortController();
+    const turn = this.waitForTurn(this.lastTurns.get(sessionId)).then(() => {
+      sessionTurn.activeAt = performance.now();
+      return this.runTurn({
+        ...input,
+        abortSignal: input.abortSignal ? AbortSignal.any([input.abortSignal, stop.signal]) : stop.signal,
+        emit: async (event) => {
+          sessionTurn.activeAt = performance.now();
+          await input.emit?.(event);
+        },
+      });
+    });
+    const end = turn.then(() => {}, () => {}).then(() => {
+      this.answeredInterrupts.delete(interruptId!);
+      if (this.lastTurns.get(sessionId) === sessionTurn) {
+        this.lastTurns.delete(sessionId);
       }
     });
-    this.lastTurnEnds.set(sessionId, turnEnd);
+    const sessionTurn: SessionTurn = { end, activeAt: Infinity, stop };
+    this.lastTurns.set(sessionId, sessionTurn);
     return turn;
+  }
+
+  private async waitForTurn(turn?: SessionTurn): Promise<void> {
+    if (!turn) {
+      return;
+    }
+    let timer: NodeJS.Timeout | undefined;
+    let stoppedAt = Infinity;
+    const hung = new Promise<void>((resolve) => {
+      timer = setInterval(() => {
+        const now = performance.now();
+        if (stoppedAt === Infinity && now - turn.activeAt >= MAX_SILENT_TURN_MS) {
+          stoppedAt = now;
+          turn.stop.abort();
+        }
+        if (now - stoppedAt >= STOP_GRACE_MS) {
+          resolve();
+        }
+      }, 1000).unref();
+    });
+    await Promise.race([turn.end, hung]);
+    clearInterval(timer);
   }
 
   private async runTurn(input: RunAndPersistAgentResponseInput): Promise<RunAndPersistAgentResponseResult> {

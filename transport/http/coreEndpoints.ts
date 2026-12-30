@@ -49,7 +49,7 @@ const attachmentUploadUrlBodySchema = z.object({
 const agentApprovalBodySchema = z.object({
   sessionId: z.string(),
   decision: z.enum(["approve", "reject"]),
-  interruptId: z.string(),
+  interruptId: z.string().optional(),
   mode: z.string().nullish(),
   timeZone: z.string().optional(),
   currentPage: currentPageContextSchema.optional(),
