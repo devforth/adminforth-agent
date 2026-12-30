@@ -14,7 +14,7 @@ import type {
   RunAndPersistAgentResponseResult,
 } from "../../domain/turnTypes.js";
 import type { PluginOptions } from "../../types.js";
-import type { ApprovalDescription } from "../../tools/approvalFormatter.js";
+import type { PendingApproval } from "../../tools/approvalFormatter.js";
 import type { TurnAttachment } from "../../domain/turnTypes.js";
 import type { ImageAttachmentsLimits } from "../../domain/imageAttachments.js";
 
@@ -49,7 +49,7 @@ export type AgentEndpointsContext = {
   }>;
   runAndPersistAgentResponse(input: RunAndPersistAgentResponseInput): Promise<RunAndPersistAgentResponseResult>;
   getSessionTurns(sessionId: string): Promise<SessionTurn[]>;
-  getPendingApprovals(sessionId: string, adminUser: AdminUser, adminPublicOrigin: string): Promise<ApprovalDescription[]>;
+  getPendingApprovals(sessionId: string, adminUser: AdminUser, adminPublicOrigin: string): Promise<PendingApproval[]>;
   createNewTurn(sessionId: string, prompt: string, attachments?: string[]): Promise<string>;
   deleteSession(sessionId: string): Promise<void>;
   createSystemTurn(sessionId: string, systemMessage: string): Promise<string>;

@@ -24,6 +24,12 @@ export type PendingInterrupt = {
   requests: ApprovalRequest[];
 };
 
+/** The user's answer to a pending approval. `interruptId` tells which one: the thread may wait on another by now. */
+export type ApprovalAnswer = {
+  decision: "approve" | "reject";
+  interruptId: string;
+};
+
 /**
  * An image sent with a user message. `token` proves the file was uploaded through this
  * session's upload URL; it may be omitted only for a file the edited turn already has.
@@ -55,7 +61,7 @@ export type BaseAgentTurnInput = {
 
 export type TextAgentTurnInput = BaseAgentTurnInput & {
   emit: AgentEventEmitter;
-  approvalDecision?: "approve" | "reject";
+  approval?: ApprovalAnswer;
   failureLogMessage?: string;
   abortLogMessage?: string;
 };
@@ -91,7 +97,7 @@ export type AgentTurnObservability = {
 
 export type RunAndPersistAgentResponseInput = BaseAgentTurnInput & {
   emit?: AgentEventEmitter;
-  approvalDecision?: "approve" | "reject";
+  approval?: ApprovalAnswer;
   failureLogMessage: string;
   abortLogMessage: string;
   editTurnId?: string;

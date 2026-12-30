@@ -1,5 +1,5 @@
 import type { ToolCallEvent } from "./toolCallEvents.js";
-import type { ApprovalDescription } from "../tools/approvalFormatter.js";
+import type { PendingApproval } from "../tools/approvalFormatter.js";
 
 export type AgentEvent =
   | {
@@ -28,7 +28,7 @@ export type AgentEvent =
       sessionId: string;
       interrupt: unknown;
       /** One description per pending tool call, for the approval card. */
-      approvals: ApprovalDescription[];
+      approvals: PendingApproval[];
     }
   | {
       type: "steer-applied";

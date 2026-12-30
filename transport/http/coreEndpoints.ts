@@ -49,6 +49,7 @@ const attachmentUploadUrlBodySchema = z.object({
 const agentApprovalBodySchema = z.object({
   sessionId: z.string(),
   decision: z.enum(["approve", "reject"]),
+  interruptId: z.string(),
   mode: z.string().nullish(),
   timeZone: z.string().optional(),
   currentPage: currentPageContextSchema.optional(),
@@ -233,7 +234,7 @@ export function setupCoreEndpoints(ctx: CoreEndpointsContext, server: IHttpServe
         prompt: "",
         sessionId: data.sessionId,
         modeName: data.mode,
-        approvalDecision: data.decision,
+        approval: { decision: data.decision, interruptId: data.interruptId },
         userTimeZone: data.timeZone ?? 'UTC',
         currentPage: data.currentPage,
         adminPublicOrigin: getRequestOrigin(headers),

@@ -112,6 +112,6 @@ function submit(decision: 'approve' | 'reject') {
     return;
   }
 
-  agentStore.submitToolApproval(props.data.sessionId, decision);
+  agentStore.submitToolApproval(props.data.sessionId, props.data.approvals![0].interruptId, decision);
 }
 </script>

@@ -22,6 +22,9 @@ export type ApprovalDescription = {
   fields: ApprovalField[];
 };
 
+/** An approval the user still has to answer; the answer names its `interruptId`. */
+export type PendingApproval = ApprovalDescription & { interruptId: string };
+
 /** Argument keys that address the call itself rather than the data being changed. */
 const NON_FIELD_KEYS = new Set(["resourceId", "recordId", "primaryKey", "requiredColumnsToSkip", "meta", "extra"]);
 const MAX_VALUE_LENGTH = 80;

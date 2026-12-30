@@ -137,7 +137,7 @@ export const useAgentStore = defineStore('agent', () => {
     });
   }
 
-  async function submitToolApproval(sessionId: string, decision: 'approve' | 'reject') {
+  async function submitToolApproval(sessionId: string, interruptId: string, decision: 'approve' | 'reject') {
     const message = (currentChat.value?.messages ?? [])
       .findLast(candidate => candidate.role === 'assistant' && (candidate.parts ?? []).some((part: any) => {
         return part.type === 'data-tool-approval'
@@ -156,7 +156,7 @@ export const useAgentStore = defineStore('agent', () => {
     }
 
     try {
-      await submitToolApprovalResponse(sessionId, decision);
+      await submitToolApprovalResponse(sessionId, interruptId, decision);
 
       if (currentSession.value?.sessionId === sessionId) {
         currentSession.value.pendingApprovals = [];

@@ -8,7 +8,7 @@ import type { TurnAttachments } from "../persistence/turnAttachments.js";
 import type { SteerBuffer } from "../domain/steerBuffer.js";
 import type { PluginOptions } from "../types.js";
 import type { LlmPort } from "./ports.js";
-import { formatApprovalRequest, type ApprovalDescription, type ApprovalRequest } from "../tools/approvalFormatter.js";
+import { formatApprovalRequest, type PendingApproval } from "../tools/approvalFormatter.js";
 import type {
   AgentMessage,
   AgentTurnContext,
@@ -40,13 +40,6 @@ type PreparedTurn = {
   initialResponse?: string;
   branchFromCheckpointId?: string;
 };
-
-function getApprovalDecision(input: BaseAgentTurnInput) {
-  return "approvalDecision" in input
-    && (input.approvalDecision === "approve" || input.approvalDecision === "reject")
-    ? input.approvalDecision
-    : undefined;
-}
 
 function buildHitlDecision(decision: "approve" | "reject", prompt?: string) {
   if (decision === "approve") {
@@ -139,6 +132,8 @@ export type RunTurnUseCaseDeps = {
 export class RunTurnUseCase {
   private readonly pendingInterrupts = new Map<string, PendingInterrupt[]>();
   private readonly lastDetectedLanguage = new Map<string, DetectedLanguage>();
+  /** The end of the last started turn of each session, it never rejects. */
+  private readonly lastTurnEnds = new Map<string, Promise<void>>();
 
   constructor(private readonly deps: RunTurnUseCaseDeps) {}
 
@@ -192,12 +187,13 @@ export class RunTurnUseCase {
   }
 
   /** Describe pending tool calls in plain language an admin (not a developer) can act on. */
-  private describeApprovals(interrupts: PendingInterrupt[], adminUser: AdminUser): Promise<ApprovalDescription[]> {
+  private describeApprovals(interrupts: PendingInterrupt[], adminUser: AdminUser): Promise<PendingApproval[]> {
     const adminforth = this.deps.getAdminforth();
 
-    return Promise.all(interrupts
-      .flatMap((interrupt) => interrupt.requests)
-      .map((request: ApprovalRequest) => formatApprovalRequest(adminforth, request, adminUser)));
+    return Promise.all(interrupts.flatMap(({ id, requests }) => requests.map(async (request) => ({
+      interruptId: id,
+      ...await formatApprovalRequest(adminforth, request, adminUser),
+    }))));
   }
 
   /**
@@ -211,7 +207,7 @@ export class RunTurnUseCase {
     adminUser: AdminUser,
     adminPublicOrigin: string,
     modeName?: string | null,
-  ): Promise<ApprovalDescription[]> {
+  ): Promise<PendingApproval[]> {
     // Loading a conversation must not fail because the checkpoint store is unhappy
     // (already logged by resolvePendingInterrupts). Without the prompt the user simply
     // falls back to the implicit reject in `prepareTurn`.
@@ -317,14 +313,13 @@ export class RunTurnUseCase {
 
   private async prepareTurn(input: RunAndPersistAgentResponseInput): Promise<PreparedTurn> {
     const mode = this.resolveMode(input.modeName);
-    const approvalDecision = getApprovalDecision(input);
-    const shouldResume = Boolean(approvalDecision);
+    const { approval } = input;
 
     if (this.requiresSessionOwnership(input)) {
       await this.assertSessionOwnership(input.sessionId, input.adminUser);
     }
 
-    if (input.editTurnId && !shouldResume) {
+    if (input.editTurnId && !approval) {
       return this.prepareEditTurn(input);
     }
 
@@ -335,21 +330,22 @@ export class RunTurnUseCase {
     let debugHistory: unknown[] = [];
     let resume: PreparedTurn["resume"];
 
-    if (shouldResume) {
+    if (approval) {
       const resumeInterrupts = await this.resolvePendingInterrupts(
         input.sessionId,
         mode,
         input.adminUser,
         input.adminPublicOrigin,
       );
-      if (resumeInterrupts.length === 0) {
-        throw new Error(`No pending approval interrupt found for session "${input.sessionId}".`);
+      // Another tab may have answered already, and the agent may even wait on the next action by now.
+      if (!resumeInterrupts.some(({ id }) => id === approval.interruptId)) {
+        throw new Error("No pending approval found, it was already answered. Reload the page to see the current state of the chat.");
       }
       const resumeState = await this.deps.sessions.getResumeState(input.sessionId);
       turnId = resumeState.turnId;
       initialResponse = resumeState.initialResponse;
       debugHistory = resumeState.debugHistory;
-      resume = { decision: approvalDecision!, interrupts: resumeInterrupts };
+      resume = { decision: approval.decision, interrupts: resumeInterrupts };
     } else {
       // A pending approval leaves the provider thread with a tool call that has no
       // result, so a plain new message would be rejected wholesale ("No tool output
@@ -383,7 +379,7 @@ export class RunTurnUseCase {
         emit: input.emit,
         sequenceDebugSink: this.deps.createDebugSink(debugHistory),
       },
-      freshPrompt: !shouldResume,
+      freshPrompt: !approval,
       resume,
       initialResponse,
     };
@@ -522,9 +518,26 @@ export class RunTurnUseCase {
     }
   }
 
+  /**
+   * Turns of one session run one after another. Two at once on the same thread would both answer
+   * the same pending approval and run its action twice.
+   * shortcut: the queue lives in this process, several app instances need a lock in the database.
+   */
   async runAndPersistAgentResponse(
     input: RunAndPersistAgentResponseInput,
   ): Promise<RunAndPersistAgentResponseResult> {
+    const { sessionId } = input;
+    const turn = Promise.resolve(this.lastTurnEnds.get(sessionId)).then(() => this.runTurn(input));
+    const turnEnd = turn.catch(() => {}).then(() => {
+      if (this.lastTurnEnds.get(sessionId) === turnEnd) {
+        this.lastTurnEnds.delete(sessionId);
+      }
+    });
+    this.lastTurnEnds.set(sessionId, turnEnd);
+    return turn;
+  }
+
+  private async runTurn(input: RunAndPersistAgentResponseInput): Promise<RunAndPersistAgentResponseResult> {
     const prepared = await this.prepareTurn(input);
     await prepared.observability.emit?.({
       type: "turn-persisted",

@@ -357,7 +357,7 @@ export function createAgentChatManager({
     }
   }
 
-  async function submitToolApproval(sessionId: string, decision: 'approve' | 'reject') {
+  async function submitToolApproval(sessionId: string, interruptId: string, decision: 'approve' | 'reject') {
     const response = await fetch(`${agentApiBase}/approval`, {
       method: 'POST',
       credentials: 'include',
@@ -368,6 +368,7 @@ export function createAgentChatManager({
       },
       body: JSON.stringify({
         sessionId,
+        interruptId,
         decision,
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         currentPage: getCurrentPageContext(),

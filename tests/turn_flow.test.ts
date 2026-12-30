@@ -269,7 +269,7 @@ describe('RunTurnUseCase.handleTurn', () => {
     });
 
     await useCase.handleTurn(makeInput().input as any);
-    await useCase.handleTurn(makeInput({ prompt: '', approvalDecision: 'approve' }).input as any);
+    await useCase.handleTurn(makeInput({ prompt: '', approval: { decision: 'approve', interruptId: 'int-1' } }).input as any);
 
     // Detection ran once, for the original message — not again for the approval.
     expect(llm.detectLanguageCalls).toHaveLength(1);
@@ -371,7 +371,7 @@ describe('RunTurnUseCase.handleTurn', () => {
     expect(first.events.map((e) => e.type)).toEqual(['turn-started', 'turn-persisted', 'interrupt', 'response', 'finish']);
     expect(first.events.find((e) => e.type === 'interrupt').sessionId).toBe('s1');
 
-    const second = makeInput({ prompt: '', approvalDecision: 'approve' });
+    const second = makeInput({ prompt: '', approval: { decision: 'approve', interruptId: 'int-1' } });
     const result = await useCase.handleTurn(second.input as any);
 
     expect(sessions.calls.getResumeState).toBe(1);
@@ -390,7 +390,7 @@ describe('RunTurnUseCase.handleTurn', () => {
       ])),
     });
     await useCase.handleTurn(makeInput().input as any);
-    await useCase.handleTurn(makeInput({ approvalDecision: 'approve', prompt: '' }).input as any);
+    await useCase.handleTurn(makeInput({ approval: { decision: 'approve', interruptId: 'int-1' }, prompt: '' }).input as any);
 
     const approvals = await useCase.getPendingApprovals('s1', { pk: 'u1' } as any, 'https://admin.example');
     expect(approvals.map(({ summary }) => summary)).toEqual(['Tool 2']);
@@ -405,7 +405,7 @@ describe('RunTurnUseCase.handleTurn', () => {
       streamFor: () => streamOf(text('Done')),
     });
 
-    await useCase.handleTurn(makeInput({ prompt: '', approvalDecision: 'approve' }).input as any);
+    await useCase.handleTurn(makeInput({ prompt: '', approval: { decision: 'approve', interruptId: 'int-1' } }).input as any);
 
     expect(sessions.calls.saveTurnResponse[0].debugHistory).toEqual(debugHistory);
   });
@@ -438,7 +438,7 @@ describe('RunTurnUseCase.handleTurn', () => {
     expect(steerBuffer.size('s1')).toBe(1);
 
     // ...and be cleared once the resumed turn finishes.
-    await useCase.handleTurn(makeInput({ prompt: '', approvalDecision: 'approve' }).input as any);
+    await useCase.handleTurn(makeInput({ prompt: '', approval: { decision: 'approve', interruptId: 'int-1' } }).input as any);
     expect(steerBuffer.size('s1')).toBe(0);
   });
 
@@ -450,7 +450,7 @@ describe('RunTurnUseCase.handleTurn', () => {
       streamFor: () => streamOf(text('Resumed')),
     });
     // No interrupt cached in this process (restart / other instance); the checkpoint is authoritative.
-    const { input } = makeInput({ prompt: '', approvalDecision: 'approve' });
+    const { input } = makeInput({ prompt: '', approval: { decision: 'approve', interruptId: 'int-1' } });
     const result = await useCase.handleTurn(input as any);
 
     expect(llm.getPendingInterruptsCalls).toHaveLength(1);
@@ -464,7 +464,7 @@ describe('RunTurnUseCase.handleTurn', () => {
       hasPersistentCheckpointer: true,
       pendingInterruptsError: new Error('checkpoint DB unavailable'),
     });
-    const { input } = makeInput({ prompt: '', approvalDecision: 'approve' });
+    const { input } = makeInput({ prompt: '', approval: { decision: 'approve', interruptId: 'int-1' } });
 
     // The infra error must propagate, NOT be masked as a missing interrupt.
     await expect(useCase.handleTurn(input as any)).rejects.toThrow('checkpoint DB unavailable');
@@ -497,7 +497,7 @@ describe('RunTurnUseCase.handleTurn', () => {
       hasPersistentCheckpointer: true,
       pendingInterrupts: [{ id: 'int-1', count: 1, requests: [] }],
     });
-    const { input } = makeInput({ prompt: '', approvalDecision: 'approve' });
+    const { input } = makeInput({ prompt: '', approval: { decision: 'approve', interruptId: 'int-1' } });
 
     // An attacker must not be able to approve a dangerous tool call pending in
     // someone else's session.
@@ -556,11 +556,11 @@ describe('RunTurnUseCase.handleTurn', () => {
 
   it('rejects (does not swallow) an approval with no pending interrupt, after emitting turn-started', async () => {
     const { useCase } = buildUseCase();
-    const { input, events } = makeInput({ prompt: '', approvalDecision: 'approve' });
+    const { input, events } = makeInput({ prompt: '', approval: { decision: 'approve', interruptId: 'int-1' } });
     // prepareTurn() runs BEFORE the try/catch in runAndPersistAgentResponse, so — unlike an
     // LLM failure during streaming — this error propagates out of handleTurn instead of
     // becoming a `failed` result. turn-started has already been emitted by then.
-    await expect(useCase.handleTurn(input as any)).rejects.toThrow('No pending approval interrupt');
+    await expect(useCase.handleTurn(input as any)).rejects.toThrow('No pending approval found');
     expect(events.map((e) => e.type)).toEqual(['turn-started']);
   });
 });
@@ -797,7 +797,7 @@ describe('RunTurnUseCase.getPendingApprovals', () => {
     });
 
     expect(await useCase.getPendingApprovals('s1')).toEqual([
-      { summary: 'Delete record with id:10 from cars — this cannot be undone', fields: [] },
+      { interruptId: 'int-1', summary: 'Delete record with id:10 from cars — this cannot be undone', fields: [] },
     ]);
   });
 

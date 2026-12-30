@@ -481,6 +481,10 @@ Tools whose endpoint sets `agent.requiresHumanApproval`, which the MCP server ma
 approve/reject prompt. The client resolves it via `POST /agent/approval`, and the run resumes
 (or, on reject, the model is told the action was declined).
 
+The answer carries the `interruptId` of the shown prompt. When the same chat is open in several
+tabs, only the first answer counts: a later one gets an error and never approves another action.
+Turns of one session run one after another, within one process of the app.
+
 The prompt names the resource and columns by their labels and lists every value the tool
 would write; for `update_record` each field shows its current value next to the new one, if the
 user may see the record. Values of `masked` and `backendOnly` columns are never shown.
@@ -516,7 +520,7 @@ All routes are registered under your AdminForth API base path.
 | --- | --- |
 | `POST /agent/response` | Send a message; streams the answer over SSE. |
 | `POST /agent/edit` | Edit a previous message: forks from its turn's checkpoint, truncates later turns, regenerates. |
-| `POST /agent/approval` | Approve/reject a pending human-in-the-loop tool call. |
+| `POST /agent/approval` | Approve/reject the pending human-in-the-loop tool call with the given `interruptId`. |
 | `POST /agent/steer` | Buffer a mid-turn instruction; folded into the running turn before the next model call. |
 | `POST /agent/attachment-upload-url` | Get a signed URL to upload an image to attach to a message. |
 | `POST /agent/speech-response` | Multipart audio upload; streams transcript + answer (+ audio). |

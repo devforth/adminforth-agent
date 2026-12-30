@@ -7,6 +7,8 @@ export interface IApprovalField {
 
 /** A tool call awaiting approval, as described by the backend. */
 export interface IApprovalDescription {
+  /** Sent back with the answer, so it can not approve another action. */
+  interruptId: string;
   summary: string;
   fields: IApprovalField[];
 }
