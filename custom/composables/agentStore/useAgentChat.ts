@@ -1,5 +1,5 @@
 import { DefaultChatTransport } from 'ai';
-import { ref, shallowRef, watch, type Ref } from 'vue';
+import { shallowRef, watch, type Ref } from 'vue';
 import { Chat } from '../../chat';
 import { getCurrentPageContext } from './pageContext';
 import { getErrorMessage } from '../../utils';
@@ -29,7 +29,6 @@ export function createAgentChatManager({
 }: CreateAgentChatManagerOptions) {
   const chats = new Map<string, Chat<any>>();
   const currentChat = shallowRef<Chat<any> | null>();
-  const editingTurnId = ref<string | null>(null);
   const agentApiBase = `${(import.meta as AgentImportMeta).env.VITE_ADMINFORTH_PUBLIC_PATH || ''}/adminapi/v1/agent`;
 
   function replaceLastMessage(message: any) {
@@ -231,7 +230,7 @@ export function createAgentChatManager({
         transport: new DefaultChatTransport({
           api: `${agentApiBase}/response`,
           credentials: 'include',
-          prepareSendMessagesRequest({ messages }: any) {
+          prepareSendMessagesRequest({ requestMetadata }: any) {
             const message = lastMessage.value;
             const headers = {
               Accept: 'text/event-stream',
@@ -248,8 +247,8 @@ export function createAgentChatManager({
 
             // Editing an existing message branches from its turn: hit /edit, which
             // truncates every turn after `turnId` and regenerates from that point.
-            if (editingTurnId.value) {
-              body.turnId = editingTurnId.value;
+            if (requestMetadata?.editTurnId) {
+              body.turnId = requestMetadata.editTurnId;
               return {
                 api: `${agentApiBase}/edit`,
                 headers,
@@ -276,6 +275,14 @@ export function createAgentChatManager({
 
   function dropChat(sessionId: string) {
     chats.delete(sessionId);
+  }
+
+  function dropAllChats() {
+    for (const chat of chats.values()) {
+      void chat.stop();
+    }
+    chats.clear();
+    currentChat.value = null;
   }
 
   function abortCurrentChatRequest() {
@@ -323,7 +330,7 @@ export function createAgentChatManager({
 
   // Replace the target user message in place and regenerate from it. The SDK's
   // `sendMessage({ messageId })` truncates every message after the replaced one
-  // (mirroring the server-side truncate), and `editingTurnId` routes the request
+  // (mirroring the server-side truncate), and `editTurnId` routes the request
   // to /edit for the matching turn. If a turn is still generating it is stopped
   // first so the edit supersedes it.
   async function sendEditMessage({ messageId, turnId, text, attachments }: {
@@ -347,14 +354,12 @@ export function createAgentChatManager({
     if (withoutTurnSteers.length !== chat.messages.length) {
       chat.messages = withoutTurnSteers;
     }
-    editingTurnId.value = turnId;
     lastMessage.value = text;
     lastAttachments.value = attachments.refs;
-    try {
-      await chat.sendMessage({ text, messageId, metadata: { turnId, attachments: attachments.shown } });
-    } finally {
-      editingTurnId.value = null;
-    }
+    await chat.sendMessage(
+      { text, messageId, metadata: { turnId, attachments: attachments.shown } },
+      { metadata: { editTurnId: turnId } },
+    );
   }
 
   async function submitToolApproval(sessionId: string, interruptId: string, decision: 'approve' | 'reject') {
@@ -390,5 +395,6 @@ export function createAgentChatManager({
     submitToolApproval,
     sendEditMessage,
     dropChat,
+    dropAllChats,
   };
 }

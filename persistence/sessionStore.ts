@@ -10,6 +10,11 @@ export const AGENT_SYSTEM_TURN_PROMPT = "__adminforth_system_message__";
 
 export const STEER_PROMPT_MARKER = "__adminforth_steer__:";
 
+/** Users often have an integer id while the asker column is a STRING, so ids are stored and compared as text. */
+export function isSessionOwner(askerId: unknown, adminUser: AdminUser) {
+  return String(askerId) === String(adminUser.pk);
+}
+
 export class AgentSessionStore {
   constructor(
     private getAdminforth: () => IAdminForth,
@@ -230,7 +235,7 @@ export class AgentSessionStore {
     await sessionResource.create({
       [this.options.sessionResource.idField]: sessionId,
       [this.options.sessionResource.titleField]: incoming.prompt.slice(0, 40) || "New Session",
-      [this.options.sessionResource.askerIdField]: adminUser.pk,
+      [this.options.sessionResource.askerIdField]: String(adminUser.pk),
     });
 
     return sessionId;

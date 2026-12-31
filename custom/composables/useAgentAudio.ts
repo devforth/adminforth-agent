@@ -1,6 +1,7 @@
 import adminforth from "@/adminforth";
 import { useAgentStore } from "./useAgentStore";
 import { defineStore } from 'pinia';
+import type { Chat } from '../chat';
 import type { SpeechStreamEvent } from '../types';
 import { ref } from 'vue';
 import { getCurrentPageContext } from './agentStore/pageContext';
@@ -26,6 +27,8 @@ function stopStandByAudio() {
   isStandByAudioPlaying = false;
 }
 
+type AgentChat = Chat<any> | null | undefined;
+
 export const useAgentAudio = defineStore('agentAudio', () => {
   const agentStore = useAgentStore();
   const agentAudioMode = ref<'transcribing' | 'streaming' | 'fetchingAudio' | 'playingAgentResponse' | 'readyToRespond' >('readyToRespond');
@@ -47,6 +50,7 @@ export const useAgentAudio = defineStore('agentAudio', () => {
 
   async function sendAudioToServerAndHandleResponse(blob: Blob) {
     currentAbortController = new AbortController();
+    const chat = agentStore.getCurrentChat();
     wasAudioResponseReceived = false;
     const formData = new FormData();
     formData.append('file', blob, 'user_prompt.wav');
@@ -69,7 +73,7 @@ export const useAgentAudio = defineStore('agentAudio', () => {
       isStreamingResponse.value = true;
       if (res.ok) {
         agentAudioMode.value = 'streaming';
-        await readSpeechResponseStream(res);
+        await readSpeechResponseStream(res, chat);
       } else {
         console.error('Failed to transcribe audio:', res.statusText);
         adminforth.alert({message: 'Failed to transcribe audio', variant: 'danger'});
@@ -88,7 +92,7 @@ export const useAgentAudio = defineStore('agentAudio', () => {
     }
   }
 
-  async function readSpeechResponseStream(res: Response) {
+  async function readSpeechResponseStream(res: Response, chat: AgentChat) {
     const reader = res.body?.getReader();
     if (!reader) {
       adminforth.alert({message: 'Speech response stream is not available', variant: 'danger'});
@@ -98,7 +102,7 @@ export const useAgentAudio = defineStore('agentAudio', () => {
     const decoder = new TextDecoder();
     let buffer = '';
 
-    agentStore.setCurrentChatStatus('streaming');
+    agentStore.setCurrentChatStatus('streaming', chat);
     try {
       while (true) {
         const { value, done } = await reader.read();
@@ -112,24 +116,24 @@ export const useAgentAudio = defineStore('agentAudio', () => {
         buffer = eventBlocks.pop() ?? '';
 
         for (const eventBlock of eventBlocks) {
-          await handleSpeechStreamEvent(eventBlock);
+          await handleSpeechStreamEvent(eventBlock, chat);
         }
       }
 
       buffer += decoder.decode();
 
       if (buffer.trim()) {
-        await handleSpeechStreamEvent(buffer);
+        await handleSpeechStreamEvent(buffer, chat);
       }
 
       finishAudioStream();
     } finally {
       reader.releaseLock();
-      agentStore.setCurrentChatStatus('ready');
+      agentStore.setCurrentChatStatus('ready', chat);
     }
   }
 
-  async function handleSpeechStreamEvent(eventBlock: string) {
+  async function handleSpeechStreamEvent(eventBlock: string, chat: AgentChat) {
     if (currentAbortController?.signal.aborted) {
       return;
     }
@@ -151,15 +155,15 @@ export const useAgentAudio = defineStore('agentAudio', () => {
     }
 
     if (event.type === 'transcript') {
-      agentStore.addUserMessage(event.data.text);
-      agentStore.updateLastAgentMessage('');
+      agentStore.addUserMessage(event.data.text, chat);
+      agentStore.updateLastAgentMessage('', chat);
       return;
     }
 
     if (event.type === 'speech-response') {
       stopStandByAudio();
-      agentStore.setCurrentChatStatus('ready');
-      agentStore.addAgentMessage(event.data.response.text);
+      agentStore.setCurrentChatStatus('ready', chat);
+      agentStore.addAgentMessage(event.data.response.text, chat);
       return;
     }
 
@@ -186,7 +190,7 @@ export const useAgentAudio = defineStore('agentAudio', () => {
       if (!isStandByAudioPlaying) {
         playStandByAudio();
       }
-      agentStore.addDataToolCallMessage(event.data);
+      agentStore.addDataToolCallMessage(event.data, chat);
       return;
     }
 

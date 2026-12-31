@@ -44,7 +44,14 @@
       </div>
       <!-- absolute, so it doesn't resize the scroll content when the container resizes (see the spacer comment) -->
       <div
-        v-if="props.messages.length === 0"
+        v-if="props.messages.length === 0 && agentStore.isSessionLoadFailed"
+        class="absolute inset-0 flex flex-col items-center justify-center gap-3 px-7 pb-10 text-center text-sm text-lightInputIconColor dark:text-darkInputIconColor"
+      >
+        {{ $t('This chat could not be loaded') }}
+        <Button size="sm" type="button" :loader="isReloading" @click="reloadChat">{{ $t('Try again') }}</Button>
+      </div>
+      <div
+        v-else-if="props.messages.length === 0"
         class="absolute inset-0 flex flex-col items-center justify-center px-7 pb-10 text-center"
       >
         <div class="flex items-center justify-center w-11 h-11 rounded-xl bg-lightPrimary/10 text-lightPrimary dark:bg-darkPrimary/15 dark:text-darkPrimary">
@@ -112,6 +119,7 @@
 import type { IMessage } from '../types';
 import { useTemplateRef, ref, onMounted, onUnmounted, watch, nextTick, defineAsyncComponent, computed } from 'vue';
 import { IconArrowDown, IconArrowRight, IconSparkles } from '@iconify-prerendered/vue-lucide';
+import { Button } from '@/afcl';
 import SessionsHistory from '../SessionsHistory.vue';
 import { useAgentStore } from '../composables/useAgentStore';
 import { useAgentTransitions } from '../composables/useAgentTransitions';
@@ -170,6 +178,14 @@ const showAnimationInScrollToBottomButton = computed(() => {
 
 // The configured placeholder examples double as clickable starters on an empty chat.
 const suggestions = computed(() => agentStore.placeholderMessages.slice(0, MAX_SUGGESTIONS));
+
+const isReloading = ref(false);
+
+async function reloadChat() {
+  isReloading.value = true;
+  await agentStore.reloadActiveSession();
+  isReloading.value = false;
+}
 
 function applySuggestion(suggestion: string) {
   agentStore.userMessageInput = suggestion;

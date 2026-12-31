@@ -40,6 +40,7 @@
   import { useAgentStore } from '../composables/useAgentStore';
   import { useCoreStore } from '@/stores/core';
   import type { IMessage } from '../types';
+  import { resolveInternalRoute } from '../internalRoute';
   import EditActionButtons from '../EditActionButtons.vue';
 
   const props = defineProps<{
@@ -95,7 +96,7 @@
       return;
     }
     event.preventDefault();
-    const internalRoute = resolveInternalRoute(href);
+    const internalRoute = resolveInternalRoute(href, router.options.history.base);
     if (internalRoute !== null) {
       if (agentStore.isFullScreen && !coreStore.isMobile) {
         agentStore.setFullScreen(false);
@@ -107,23 +108,6 @@
     }
 
     window.location.assign(new URL(href, window.location.href).toString());
-  }
-
-  function resolveInternalRoute(href: string): string | null {
-    if (href.startsWith('#')) {
-      return `${window.location.pathname}${window.location.search}${href}`;
-    }
-
-    const isAbsoluteWithScheme = /^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(href);
-    const baseUrl = isAbsoluteWithScheme
-      ? undefined
-      : `${window.location.origin}/`;
-    const resolvedUrl = new URL(href, baseUrl ?? window.location.href);
-    if (resolvedUrl.origin !== window.location.origin) {
-      return null;
-    }
-
-    return `${resolvedUrl.pathname}${resolvedUrl.search}${resolvedUrl.hash}`;
   }
 
 </script>

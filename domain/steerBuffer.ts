@@ -8,6 +8,8 @@ export type SteerMessage = {
   at: number;
 };
 
+const MAX_BUFFERED_STEERS = 10;
+
 /**
  * In-process, per-session buffer of steering instructions.
  *
@@ -25,6 +27,16 @@ export type SteerMessage = {
  */
 export class SteerBuffer {
   private readonly buffers = new Map<string, SteerMessage[]>();
+  private readonly openSessions = new Set<string>();
+
+  /** A turn of the session started. Its steers are accepted until `clear`, also while it waits for an approval. */
+  open(sessionId: string): void {
+    this.openSessions.add(sessionId);
+  }
+
+  accepts(sessionId: string): boolean {
+    return this.openSessions.has(sessionId) && this.size(sessionId) < MAX_BUFFERED_STEERS;
+  }
 
   /** Enqueue a steering instruction for a session. Returns the created entry. */
   add(sessionId: string, text: string): SteerMessage {
@@ -57,8 +69,9 @@ export class SteerBuffer {
     return messages;
   }
 
-  /** Discard any buffered steers for a session (e.g. when its turn ends unconsumed). */
+  /** The turn is over: discard its unconsumed steers and accept no more. */
   clear(sessionId: string): void {
+    this.openSessions.delete(sessionId);
     this.buffers.delete(sessionId);
   }
 }

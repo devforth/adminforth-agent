@@ -1,6 +1,8 @@
 import { HumanMessage } from 'langchain';
 import { SteerBuffer } from '../domain/steerBuffer.js';
 import { createSteerMiddleware } from '../llm/middleware/steerMiddleware.js';
+import { setupCoreEndpoints } from '../transport/http/coreEndpoints.js';
+import { resolveImageAttachmentsLimits } from '../domain/imageAttachments.js';
 
 describe('SteerBuffer', () => {
   it('buffers, counts, drains, and clears per session', () => {
@@ -144,5 +146,25 @@ describe('createSteerMiddleware beforeModel', () => {
     const result: any = await middleware.beforeModel!({} as any, { context: filtered });
     expect(result.messages).toHaveLength(1);
     expect(String(result.messages[0].content)).toContain('for s1');
+  });
+});
+
+describe('POST /agent/steer', () => {
+  it('takes a message of the session owner whose id is a number', async () => {
+    const endpoints = new Map<string, any>();
+    setupCoreEndpoints({
+      adminforth: { resource: () => ({ get: async () => ({ id: 's1', asker_id: '1' }) }) },
+      options: { sessionResource: { resourceId: 'sessions', idField: 'id', askerIdField: 'asker_id' } },
+      imageAttachmentsLimits: resolveImageAttachmentsLimits(),
+      steer: () => ({ id: 'steer-1', queued: 1 }),
+    } as any, { endpoint: (endpoint: any) => endpoints.set(endpoint.path, endpoint) } as any);
+    const send = (pk: number) => endpoints.get('/agent/steer').handler({
+      body: { sessionId: 's1', message: 'only new ones' },
+      adminUser: { pk },
+      response: { setStatus() {} },
+    });
+
+    expect(await send(1)).toEqual({ ok: true, id: 'steer-1', queued: 1 });
+    expect(await send(2)).toEqual({ error: 'Unauthorized' });
   });
 });

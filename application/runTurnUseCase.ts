@@ -3,12 +3,13 @@ import { randomUUID } from "crypto";
 import { VegaLiteStreamBuffer } from "../domain/vegaLiteStreamBuffer.js";
 import { getErrorDetails, getErrorMessage, isAbortError } from "../shared/errors.js";
 import type { DetectedLanguage, PreviousUserMessage } from "../domain/languageDetect.js";
-import type { AgentSessionStore } from "../persistence/sessionStore.js";
+import { isSessionOwner, type AgentSessionStore } from "../persistence/sessionStore.js";
 import type { TurnAttachments } from "../persistence/turnAttachments.js";
 import type { SteerBuffer } from "../domain/steerBuffer.js";
 import type { PluginOptions } from "../types.js";
 import type { LlmPort } from "./ports.js";
 import { formatApprovalRequest, type PendingApproval } from "../tools/approvalFormatter.js";
+import type { AgentEventEmitter } from "../domain/agentEvents.js";
 import type {
   AgentMessage,
   AgentTurnContext,
@@ -246,7 +247,7 @@ export class RunTurnUseCase {
     if (!session) {
       throw new Error(`Session "${sessionId}" not found.`);
     }
-    if (session[s.askerIdField] !== adminUser.pk) {
+    if (!isSessionOwner(session[s.askerIdField], adminUser)) {
       throw new Error(`Session "${sessionId}" does not belong to the current user.`);
     }
   }
@@ -453,7 +454,8 @@ export class RunTurnUseCase {
     });
   }
 
-  private async runAgentTurn(prepared: PreparedTurn): Promise<{ text: string }> {
+  private async runAgentTurn(prepared: PreparedTurn, onText: (delta: string) => void): Promise<void> {
+    this.deps.steerBuffer.open(prepared.sessionId);
     const userLanguage = this.resolveUserLanguage(prepared);
     const streamInput = prepared.resume
       ? {
@@ -477,7 +479,14 @@ export class RunTurnUseCase {
     const { emit } = prepared.observability;
     const abortSignal = prepared.context.abortSignal;
     const textBuffer = new VegaLiteStreamBuffer();
-    let fullResponse = "";
+    // the buffer holds back a chart that is not complete yet, so a stop does not save a half of it
+    const emitText: AgentEventEmitter = async (event) => {
+      if (event.type === "text-delta") {
+        onText(event.delta);
+      }
+      await emit?.(event);
+    };
+    let lastTextStep: number | undefined;
     let interrupted = false;
     let continueOffered = false;
     // this run answers the stored approvals, only the ones it pauses on stay pending
@@ -508,17 +517,22 @@ export class RunTurnUseCase {
         }
 
         if (chunk.delta) {
-          fullResponse += chunk.delta;
-          await textBuffer.push(chunk.delta, emit);
+          // a chart, a table or a heading of the next model message has to start on its own line
+          if (lastTextStep !== undefined && chunk.step !== lastTextStep) {
+            await textBuffer.flush(emitText);
+            onText("\n\n");
+            await emit?.({ type: "text-break" });
+          }
+          lastTextStep = chunk.step;
+          await textBuffer.push(chunk.delta, emitText);
         }
       }
 
-      await textBuffer.flush(emit);
+      await textBuffer.flush(emitText);
       // Sent once, after the whole answer, so the UI puts the button below the text.
       if (continueOffered) {
         await emit?.({ type: "continue-offer" });
       }
-      return { text: fullResponse };
     } finally {
       // When the turn is interrupted for HITL approval it will resume, so any steers
       // buffered meanwhile must survive to be applied on resume. Otherwise the turn is
@@ -599,22 +613,30 @@ export class RunTurnUseCase {
       turnId: prepared.turnId,
     });
 
-    let fullResponse = prepared.initialResponse ?? "";
+    let newText = "";
     let aborted = false;
-    let failed = false;
+    let errorMessage: string | undefined;
 
     try {
-      const agentResponse = await this.runAgentTurn(prepared);
-      fullResponse += agentResponse.text;
+      await this.runAgentTurn(prepared, (delta) => {
+        newText += delta;
+      });
     } catch (error) {
+      this.deps.steerBuffer.clear(prepared.sessionId);
       if (input.abortSignal?.aborted || isAbortError(error)) {
         aborted = true;
         logger.info(input.abortLogMessage);
       } else {
-        failed = true;
-        fullResponse = getErrorMessage(error);
+        errorMessage = getErrorMessage(error);
         logger.error(`${input.failureLogMessage}:\n${getErrorDetails(error)}`);
       }
+    }
+
+    const failed = errorMessage !== undefined;
+    let fullResponse = [prepared.initialResponse, newText].filter(Boolean).join("\n\n");
+    if (failed) {
+      // the user already saw the text, and it may tell what an approved action did
+      fullResponse = fullResponse ? `${fullResponse}\n\nError: ${errorMessage}` : errorMessage!;
     }
 
     // Record the turn's tip checkpoint id ONLY on success, so message editing can
@@ -644,7 +666,7 @@ export class RunTurnUseCase {
     });
 
     return {
-      text: fullResponse,
+      text: errorMessage ?? fullResponse,
       turnId: prepared.turnId,
       aborted,
       failed,

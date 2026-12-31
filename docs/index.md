@@ -764,7 +764,7 @@ You can attach AdminForth agent metadata directly to the endpoint with the `agen
 
 ```ts
 type AgentToolMeta = {
-  requiresHumanApproval?: boolean;
+  requiresHumanApproval?: boolean; // deprecated
   hiddenFromAgents?: boolean;
   onlyReadsData?: boolean;
   idempotent?: boolean;
@@ -772,13 +772,13 @@ type AgentToolMeta = {
 };
 ```
 
-- `requiresHumanApproval: true` makes the agent ask the user for approval before it runs the tool. MCP clients receive the `destructiveHint` annotation.
+- `requiresHumanApproval` is deprecated and will be removed in AdminForth v5. With `@adminforth/mcp` 3.7.1 or newer it changes nothing: the agent asks the user for approval before it runs any endpoint without `onlyReadsData: true`. Older versions of the plugin still read it.
 - `hiddenFromAgents: true` keeps the endpoint out of agent tools, both in the agent and in the [MCP server](/docs/tutorial/Plugins/mcp/). Use it for endpoints that serve your admin panel UI and must not be called by agents.
 - `onlyReadsData: true` declares that the endpoint does not change any data. MCP clients receive the `readOnlyHint` annotation, and a [read-only MCP server](/docs/tutorial/Plugins/mcp/#read-only-mode) exposes only such endpoints.
 - `idempotent: true` declares that calling the endpoint again with the same arguments changes nothing more, like updating or deleting a record. MCP clients receive the `idempotentHint` annotation.
 - `callsExternalServices: true` declares that the endpoint works with services outside your admin panel, like an AI image generator or an email provider. MCP clients receive the `openWorldHint` annotation.
 
-The MCP server sets every annotation of a tool, and the `title` annotation is made from the tool name, for example `Get resource data`. Every endpoint without `onlyReadsData: true` counts as one that changes data and gets `destructiveHint: true`, even with `requiresHumanApproval: false`. A flag that is not set gives the MCP default: `openWorldHint` is `true` and `idempotentHint` is `false`, so set `callsExternalServices: false` on an endpoint that works only with your admin panel.
+The MCP server sets every annotation of a tool, and the `title` annotation is made from the tool name, for example `Get resource data`. Every endpoint without `onlyReadsData: true` counts as one that changes data and gets `destructiveHint: true`, so the agent asks the user for approval before it runs it. A flag that is not set gives the MCP default: `openWorldHint` is `true` and `idempotentHint` is `false`, so set `callsExternalServices: false` on an endpoint that works only with your admin panel.
 
 To keep a whole resource away from the agent, set `options.agent: { hiddenFromAgents: true }` on it, as described in [MCP Server](/docs/tutorial/Plugins/mcp/). The plugin does it for its own session, turn and checkpoint resources.
 
@@ -819,7 +819,6 @@ export function initApi(app: Express, admin: IAdminForth) {
     path: '/send_email_to_user',
     description: 'Send an email to one AdminForth user by id. Use this after the user row is resolved.',
     agent: {
-      requiresHumanApproval: true,
       callsExternalServices: true,
     },
     request_schema: {

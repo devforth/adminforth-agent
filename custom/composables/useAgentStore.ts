@@ -7,6 +7,7 @@ import { useCoreStore } from '@/stores/core';
 import { useAgentTransitions } from './useAgentTransitions';
 import { useWindowSize } from '@vueuse/core';
 import { remToPx, pxToRem, getErrorMessage, t } from '../utils';
+import { resolveInternalRoute } from '../internalRoute';
 import {
   type AgentMode,
   DEFAULT_CHAT_WIDTH,
@@ -69,6 +70,7 @@ export const useAgentStore = defineStore('agent', () => {
     submitToolApproval: submitToolApprovalResponse,
     sendEditMessage,
     dropChat,
+    dropAllChats,
   } = createAgentChatManager({
     lastMessage,
     lastAttachments,
@@ -86,11 +88,14 @@ export const useAgentStore = defineStore('agent', () => {
     userMessageInput,
   });
 
+  function localStorageKey(key: string) {
+    return `${coreStore.config.brandName || 'adminforth'}-${key}`;
+  }
   function setLocalStorageItem(key: string, value: string) {
-    window.localStorage.setItem(`${coreStore.config.brandName || 'adminforth'}-${key}`, value);
+    window.localStorage.setItem(localStorageKey(key), value);
   }
   function getLocalStorageItem(key: string) {
-    return window.localStorage.getItem(`${coreStore.config.brandName || 'adminforth'}-${key}`);
+    return window.localStorage.getItem(localStorageKey(key));
   }
 
   const isAudioChatMode = ref(false);
@@ -199,7 +204,9 @@ export const useAgentStore = defineStore('agent', () => {
   ));
   const blockCloseOfChat = ref(false);
   const {
+    isSessionLoadFailed,
     sendMessage,
+    isSending,
     refreshAttachmentUrls,
     reloadSession,
     createPreSession,
@@ -270,6 +277,7 @@ export const useAgentStore = defineStore('agent', () => {
     Boolean(trimmedUserMessage.value || hasAttachments.value)
     && !(isTurnActive.value && hasAttachments.value)
     && !composerAttachments.isUploading.value
+    && !isSending.value
   );
 
   function submitUserMessage() {
@@ -322,6 +330,35 @@ export const useAgentStore = defineStore('agent', () => {
       setLocalStorageItem('lastSessionId', newVal);
     }
   })
+  // The same admin keeps the chats, e.g. when only the login has expired.
+  let chatsOwnerPk = coreStore.adminUser?.pk;
+  watch(() => coreStore.adminUser?.pk, (pk) => {
+    if (pk === undefined) {
+      return;
+    }
+    if (chatsOwnerPk !== undefined && pk !== chatsOwnerPk) {
+      resetChats();
+    }
+    chatsOwnerPk = pk;
+  }, { flush: 'sync' });
+  function resetChats() {
+    if (editingMessageId.value !== null) {
+      composerAttachments.discardNewFiles();
+      exitEditMode();
+    }
+    composerAttachments.discardNewFiles();
+    composerAttachments.attachments.value = [];
+    userMessageInput.value = '';
+    placeholderMessages.value = [];
+    hasTypedMessageInPageSession.value = false;
+    steerBuffer.clear();
+    dropAllChats();
+    activeSessionId.value = null;
+    currentSession.value = null;
+    sessions.value = {};
+    sessionList.value = [];
+    window.localStorage.removeItem(localStorageKey('lastSessionId'));
+  }
   onMounted(() => {
     const chatWidthBeforeFullScreen = parseInt(getLocalStorageItem('chatWidthBeforeFullScreen') || '0', 10);
     if (chatWidthBeforeFullScreen && (chatWidthBeforeFullScreen > MAX_WIDTH || chatWidthBeforeFullScreen < MIN_WIDTH)) {
@@ -362,14 +399,16 @@ export const useAgentStore = defineStore('agent', () => {
   })
 
   const isFullScreen = ref(false);
+  let hideAppTimer: ReturnType<typeof setTimeout> | undefined;
   function setFullScreen(fullScreen: boolean) {
+    clearTimeout(hideAppTimer);
     isFullScreen.value = fullScreen;
     const appElement = document.getElementById('app');
 
     if (fullScreen) {
       document.body.style.overflow = 'hidden';
       document.body.classList.add('bg-lightHtml', 'dark:bg-darkHtml');
-      setTimeout(() => {
+      hideAppTimer = setTimeout(() => {
         appElement?.setAttribute('style', `opacity: 0; pointer-events: none;`);
       }, agentTransitions.TRANSITION_DURATION);
       setLocalStorageItem('chatWidthBeforeFullScreen', chatWidth.value.toString());
@@ -586,30 +625,8 @@ export const useAgentStore = defineStore('agent', () => {
     return true;
   }
 
-  function resolveInternalRoute(href: string): string | null {
-    if (href.startsWith('#')) {
-      return `${window.location.pathname}${window.location.search}${href}`;
-    }
-
-    if (href.startsWith('//')) {
-      return null;
-    }
-
-    const isAbsoluteWithScheme = /^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(href);
-    const baseUrl = isAbsoluteWithScheme
-      ? undefined
-      : `${window.location.origin}/`;
-    const resolvedUrl = new URL(href, baseUrl ?? window.location.href);
-
-    if (resolvedUrl.origin !== window.location.origin) {
-      return null;
-    }
-
-    return `${resolvedUrl.pathname}${resolvedUrl.search}${resolvedUrl.hash}`;
-  }
-
   function openAgentPage(targetPath: string) {
-    const internalRoute = resolveInternalRoute(targetPath);
+    const internalRoute = resolveInternalRoute(targetPath, router.options.history.base);
 
     if (internalRoute === null) {
       console.warn('Ignoring external agent navigation target:', targetPath);
@@ -632,6 +649,8 @@ export const useAgentStore = defineStore('agent', () => {
     sessions,
     sessionList,
     setActiveSession,
+    isSessionLoadFailed,
+    reloadActiveSession: () => reloadSession(activeSessionId.value!),
     fetchSessionsList,
     renameSession,
     deleteSession,
@@ -694,6 +713,7 @@ export const useAgentStore = defineStore('agent', () => {
     openAgentPage,
     setCurrentChatStatus,
     updateLastAgentMessage,
+    getCurrentChat: () => currentChat.value,
     //_________-Attachments-_____________
     attachments: composerAttachments.attachments,
     refreshAttachmentUrls: () => refreshAttachmentUrls(activeSessionId.value!),

@@ -138,8 +138,14 @@ onMounted(async () => {
   await agentStore.fetchSessionsList();
 });
 
-// on logout the header goes away with this component, but #app stays and must not keep the room for the chat
+// on logout the header goes away with this component, but #app stays: it must be visible again and not keep the room for the chat
 onBeforeUnmount(() => {
+  if (agentStore.isFullScreen) {
+    if (coreStore.isMobile) {
+      agentStore.isChatOpen = false;
+    }
+    agentStore.setFullScreen(false);
+  }
   agentTransitions.setAppRootTransition(true);
   setLayoutPaddingRight('');
 })

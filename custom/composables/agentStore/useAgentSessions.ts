@@ -1,8 +1,8 @@
-import type { ComputedRef, Ref, ShallowRef } from 'vue';
+import { computed, ref, type ComputedRef, type Ref, type ShallowRef } from 'vue';
 import { callAdminForthApi } from '@/utils';
 import { randomBrowserUUID } from '@/utils/browserUuid';
 import type { Chat } from '../../chat';
-import type { IAgentSession, IApprovalDescription, IAttachmentRef, IMessageAttachment, ISessionsListItem, IPart } from '../../types';
+import type { IAgentSession, IApprovalDescription, IAttachmentRef, IComposerAttachment, IMessageAttachment, ISessionsListItem, IPart } from '../../types';
 import type { createAgentAttachments } from './useAgentAttachments';
 import { ATTACHMENT_URLS_REFRESH_INTERVAL_MS, PRE_SESSION_ID, STEER_PERSIST_PREFIX } from './constants';
 import { t } from '../../utils';
@@ -130,9 +130,18 @@ export function createAgentSessionManager({
     } : m));
   }
 
+  // sessions the server gave no answer for: what they have is not known, so they are not shown as empty chats
+  const failedSessionIds = ref(new Set<string>());
+  const isSessionLoadFailed = computed(() => failedSessionIds.value.has(activeSessionId.value!) && !sessions.value[activeSessionId.value!]);
+
   async function fetchSession(sessionId: string) {
     try {
       const res = await requestSessionInfo(sessionId);
+      if (!res) {
+        failedSessionIds.value.add(sessionId);
+        return;
+      }
+      failedSessionIds.value.delete(sessionId);
       if (res.error) {
         return;
       }
@@ -188,6 +197,11 @@ export function createAgentSessionManager({
   }
 
   async function createNewSession(triggerMessage?: string) {
+    // the open chat exists but was not loaded, the message belongs to it
+    if (isSessionLoadFailed.value) {
+      await reloadSession(activeSessionId.value!);
+      return;
+    }
     try {
       const res = await callAdminForthApi({
         method: 'POST',
@@ -214,25 +228,54 @@ export function createAgentSessionManager({
     }
   }
 
+  const isSending = ref(false);
+
   async function sendMessage(explicitMessage?: string) {
     // `explicitMessage` is used to drain a buffered (queued) message; without it we send
     // whatever is currently typed in the input, with the images attached in the composer.
     const message = (explicitMessage ?? trimmedUserMessage.value).trim();
     const attachments = explicitMessage === undefined ? composerAttachments.attachments.value : [];
-    if ((!message && attachments.length === 0) || isMessageInputBlocked.value || composerAttachments.isUploading.value) {
+    if ((!message && attachments.length === 0) || isMessageInputBlocked.value || composerAttachments.isUploading.value || isSending.value) {
       return;
     }
+    const isTyped = explicitMessage === undefined;
+    // cleared before the requests, so a text typed meanwhile is not lost
+    if (isTyped) {
+      userMessageInput.value = '';
+    }
+    isSending.value = true;
+    let isSent = false;
+    try {
+      isSent = await sendToSession(message, attachments);
+    } finally {
+      isSending.value = false;
+      if (isTyped && !isSent) {
+        userMessageInput.value = [message, userMessageInput.value].filter(Boolean).join('\n');
+      }
+    }
+    if (isTyped && isSent) {
+      composerAttachments.attachments.value = composerAttachments.attachments.value.filter((attachment) => !attachments.includes(attachment));
+    }
+  }
+
+  /** Returns false when the message did not go out, the reason is already shown to the user. */
+  async function sendToSession(message: string, attachments: IComposerAttachment[]) {
     if (!currentSession.value || currentSession.value.sessionId === PRE_SESSION_ID) {
+      const failedSessionId = isSessionLoadFailed.value ? activeSessionId.value : null;
       await createNewSession(message || t('Image'));
-      // the reason is already shown, the message stays in the input to send again
-      if (!currentSession.value || currentSession.value.sessionId === PRE_SESSION_ID) {
-        return;
+      // the reason is already shown, the message goes back to the input to send again
+      if (!currentSession.value || currentSession.value.sessionId === PRE_SESSION_ID || isMessageInputBlocked.value) {
+        return false;
+      }
+      // another chat was opened meanwhile, the message is not for it
+      if (failedSessionId && currentSession.value.sessionId !== failedSessionId) {
+        return false;
       }
     }
     // Images are uploaded only now: the upload URL is issued for an existing session.
     const uploaded = await composerAttachments.upload(currentSession.value!.sessionId, attachments);
     if (!uploaded) {
-      return;
+      return false;
     }
     currentSession.value!.timestamp = new Date().toISOString();
     sessionList.value = sortSessionsListByTimestamp(sessionList.value.map((s: ISessionsListItem) => s.sessionId === currentSession.value?.sessionId ? {
@@ -245,10 +288,7 @@ export function createAgentSessionManager({
       text: message,
       metadata: { attachments: uploaded.shown },
     });
-    if (explicitMessage === undefined) {
-      userMessageInput.value = '';
-      composerAttachments.attachments.value = [];
-    }
+    return true;
   }
 
   async function createPreSession() {
@@ -387,7 +427,8 @@ export function createAgentSessionManager({
     }
   }
 
-  function addAgentMessage(message: string) {
+  // the messages of a voice answer go to the chat where the user asked, another one may be open by then
+  function addAgentMessage(message: string, chat = currentChat.value) {
     const agentMessage = {
       role: 'assistant',
       parts: [{
@@ -396,24 +437,24 @@ export function createAgentSessionManager({
         state: 'done',
       }]
     };
-    currentChat.value?.messages.push(agentMessage);
+    chat?.messages.push(agentMessage);
   }
 
-  function updateLastAgentMessage(message: string) {
-    const lastMsg = currentChat.value?.lastMessage;
+  function updateLastAgentMessage(message: string, chat = currentChat.value) {
+    const lastMsg = chat?.lastMessage;
     if (lastMsg && lastMsg.role === 'assistant') {
       lastMsg.parts = [{
         type: 'text',
         text: message,
         state: 'done',
       }];
-      currentChat.value?.messages.splice(currentChat.value.messages.length - 1, 1, lastMsg);
+      chat?.messages.splice(chat.messages.length - 1, 1, lastMsg);
     } else {
-      addAgentMessage(message);
+      addAgentMessage(message, chat);
     }
   }
 
-  function addUserMessage(message: string) {
+  function addUserMessage(message: string, chat = currentChat.value) {
     const userMessage = {
       role: 'user',
       parts: [{
@@ -422,18 +463,18 @@ export function createAgentSessionManager({
         state: 'done',
       }]
     };
-    currentChat.value?.messages.push(userMessage);
+    chat?.messages.push(userMessage);
   }
 
 
-  function addDataToolCallMessage(data: any) {
-    const lastMessage = currentChat.value?.lastMessage;
+  function addDataToolCallMessage(data: any, chat = currentChat.value) {
+    const lastMessage = chat?.lastMessage;
     if (lastMessage.role === 'assistant') {
       lastMessage.parts.push({
         type: 'data-tool-call',
         data,
       });
-      currentChat.value?.messages.splice(currentChat.value.messages.length - 1, 1, lastMessage);
+      chat?.messages.splice(chat.messages.length - 1, 1, lastMessage);
     } else {
       const toolCallMessage = {
         role: 'assistant',
@@ -442,16 +483,18 @@ export function createAgentSessionManager({
           data,
         }]
       };
-      currentChat.value?.messages.push(toolCallMessage);
+      chat?.messages.push(toolCallMessage);
     }
   }
 
-  function setCurrentChatStatus(status: any) { // ChatStatus type
-    (currentChat.value as any)?.setStatus({status});
+  function setCurrentChatStatus(status: any, chat = currentChat.value) { // ChatStatus type
+    (chat as any)?.setStatus({status});
   }
 
   return {
+    isSessionLoadFailed,
     sendMessage,
+    isSending,
     refreshAttachmentUrls,
     reloadSession,
     createPreSession,

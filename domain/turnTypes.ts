@@ -129,7 +129,8 @@ export type AgentMessage = {
  * touches LangGraph's tuple/`any` stream shape.
  */
 export type AgentStreamChunk =
-  | { kind: "text"; delta: string }
+  /** `step` is the same for all the deltas of one model message. */
+  | { kind: "text"; delta: string; step?: number }
   | { kind: "reasoning"; delta: string }
   /** The model call budget ran out: the UI offers to continue in the next message. */
   | { kind: "continue-offer" }

@@ -20,9 +20,9 @@ export function pxToRem(px: number): number {
   return px / rootFontSize;
 }
 
-// #app and the header make room for the docked chat, both exist while ChatSurface is mounted in the header
+// #app and the header make room for the docked chat, the header is gone after a logout
 export function getLayoutElements(): HTMLElement[] {
-  return [document.getElementById('app')!, document.getElementById('af-header-nav')!];
+  return [document.getElementById('app'), document.getElementById('af-header-nav')].filter(Boolean) as HTMLElement[];
 }
 
 

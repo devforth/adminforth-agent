@@ -146,8 +146,10 @@ function buildQueryParams(input: z.infer<typeof navigateUserSchema>) {
 
 function buildSurfaceUrl(targetPath: string, adminBaseUrl?: string, adminPublicOrigin?: string) {
   const normalizedBasePath = adminBaseUrl?.replace(/\/+$/, "") ?? "";
-  const normalizedTargetPath = targetPath.replace(/^\/+/, "");
-  const path = `${normalizedBasePath}/${normalizedTargetPath}`;
+  const normalizedTargetPath = `/${targetPath.replace(/^\/+/, "")}`;
+  // a path from get_user_location already has the base
+  const hasBase = `${normalizedTargetPath.split(/[?#]/)[0]}/`.startsWith(`${normalizedBasePath}/`);
+  const path = hasBase ? normalizedTargetPath : `${normalizedBasePath}${normalizedTargetPath}`;
 
   return adminPublicOrigin ? new URL(path, adminPublicOrigin).toString() : path;
 }

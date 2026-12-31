@@ -7,7 +7,7 @@ import type {
   IAdminForth,
   IAdminForthEndpointHandlerInput,
 } from "adminforth";
-import { Filters, logger } from "adminforth";
+import { AdminForthDataTypes, Filters, logger } from "adminforth";
 import type { AgentEventEmitter } from "../../domain/agentEvents.js";
 import type {
   HandleTurnInput,
@@ -54,6 +54,11 @@ export class ChatSurfaceService {
           type: "text_delta",
           delta: event.delta,
         });
+        return;
+      }
+
+      if (event.type === "text-break") {
+        await sink.emit({ type: "text_delta", delta: "\n\n" });
         return;
       }
 
@@ -280,9 +285,16 @@ export class ChatSurfaceService {
     }
 
     const authResource = adminforth.config.resources.find((resource) => resource.resourceId === authResourceId)!;
-    const primaryKeyField = authResource.columns.find((column) => column.primaryKey)!.name!;
+    const primaryKeyColumn = authResource.columns.find((column) => column.primaryKey)!;
+    const adminUserId = identity[adminUserIdField];
     return adminforth.resource(authResourceId).get([
-      Filters.EQ(primaryKeyField, identity[adminUserIdField]),
+      Filters.EQ(
+        primaryKeyColumn.name!,
+        // SQLite keeps an integer in a text column as '7.0'
+        primaryKeyColumn.type === AdminForthDataTypes.INTEGER && typeof adminUserId === 'string'
+          ? adminUserId.replace(/\.0$/, '')
+          : adminUserId,
+      ),
     ]);
   }
 

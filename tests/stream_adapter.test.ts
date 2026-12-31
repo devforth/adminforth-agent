@@ -8,9 +8,9 @@ describe('parseRawStreamChunk', () => {
   it('extracts text deltas from model-node messages', () => {
     const out = parseRawStreamChunk([
       'messages',
-      [{ content: [{ type: 'text', text: 'Hi' }] }, { langgraph_node: 'model' }],
+      [{ content: [{ type: 'text', text: 'Hi' }] }, { langgraph_node: 'model', langgraph_step: 4 }],
     ]);
-    expect(out).toEqual([{ kind: 'text', delta: 'Hi' }]);
+    expect(out).toEqual([{ kind: 'text', delta: 'Hi', step: 4 }]);
   });
 
   it('emits reasoning before text within a single chunk', () => {

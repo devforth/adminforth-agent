@@ -1,6 +1,7 @@
 import {
   AgentSessionStore,
   AGENT_SYSTEM_TURN_PROMPT,
+  isSessionOwner,
 } from '../persistence/sessionStore.js';
 
 // Characterization tests for session/turn persistence. Uses a fake AdminForth resource
@@ -56,6 +57,18 @@ const OPTIONS_WITH_ATTACHMENTS = {
 } as any;
 
 describe('adminforth-agent session store', () => {
+  it('knows the owner when the user id is a number and the asker column is a string', async () => {
+    const numericUser = { pk: 1 } as any;
+
+    expect(isSessionOwner('1', numericUser)).toBe(true);
+    expect(isSessionOwner('2', numericUser)).toBe(false);
+
+    let created: any;
+    const store = buildStore(() => ({ get: async () => null, create: async (record: any) => { created = record; } }));
+    await store.getOrCreateChatSurfaceSession({ surface: 'tg', externalConversationId: 'c', prompt: 'hi' } as any, numericUser);
+    expect(created.asker_id).toBe('1');
+  });
+
   it('createNewTurn writes the field mapping and defaults response to "not_finished"', async () => {
     let created: any;
     const store = buildStore(() => ({

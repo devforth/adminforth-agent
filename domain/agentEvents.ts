@@ -11,6 +11,10 @@ export type AgentEvent =
       delta: string;
     }
   | {
+      /** The next text is a new model message. Only surfaces that join all the text of a turn need it. */
+      type: "text-break";
+    }
+  | {
       type: "reasoning-delta";
       delta: string;
     }

@@ -1,4 +1,4 @@
-import { logger, type IHttpServer } from "adminforth";
+import { Filters, logger, type IHttpServer } from "adminforth";
 import { z } from "zod";
 import { createSseEventEmitter } from "../sse/sseWriter.js";
 import type { AgentEventEmitter } from "../../domain/agentEvents.js";
@@ -7,6 +7,7 @@ import type { CurrentPageContext } from "../../tools/getUserLocation.js";
 import type { CoreEndpointsContext } from "./context.js";
 import type { ImageAttachmentsLimits } from "../../domain/imageAttachments.js";
 import { getRequestOrigin } from "./requestOrigin.js";
+import { isSessionOwner } from "../../persistence/sessionStore.js";
 
 type MulterFile = {
   buffer: Buffer;
@@ -57,7 +58,7 @@ const agentApprovalBodySchema = z.object({
 
 const agentSteerBodySchema = z.object({
   sessionId: z.string(),
-  message: z.string().min(1),
+  message: z.string().min(1).max(10_000),
 }).strict();
 
 const agentEditFields = {
@@ -255,17 +256,28 @@ export function setupCoreEndpoints(ctx: CoreEndpointsContext, server: IHttpServe
       hiddenFromAgents: true,
     },
     request_schema: agentSteerBodySchema,
-    handler: async ({ body, adminUser }) => {
+    handler: async ({ body, adminUser, response }) => {
       const data = body as z.infer<typeof agentSteerBodySchema>;
+      const session = await ctx.adminforth.resource(ctx.options.sessionResource.resourceId).get(
+        [Filters.EQ(ctx.options.sessionResource.idField, data.sessionId)]
+      );
+      if (!session) {
+        response.setStatus(404, 'Session not found');
+        return { error: 'Session not found' };
+      }
+      if (!isSessionOwner(session[ctx.options.sessionResource.askerIdField], adminUser!)) {
+        response.setStatus(403, 'Unauthorized');
+        return { error: 'Unauthorized' };
+      }
       // Fire-and-forget: the steer is buffered and folded into the running turn by the
       // beforeModel steer middleware, which signals `data-steer-applied` on that turn's
       // SSE stream once consumed. This endpoint only confirms it was received/queued.
-      const { id, queued } = await ctx.steer({ 
-        sessionId: data.sessionId,
-        message: data.message,
-        adminUser: adminUser
-      });
-      return { ok: true, id, queued };
+      const steer = ctx.steer(data.sessionId, data.message);
+      if (!steer) {
+        response.setStatus(409);
+        return { error: 'No running turn can take this message' };
+      }
+      return { ok: true, ...steer };
     }
   });
 

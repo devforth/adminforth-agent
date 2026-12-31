@@ -2,7 +2,7 @@ import type { IHttpServer } from "adminforth";
 import { Filters, Sorts } from "adminforth";
 import { randomUUID } from "crypto";
 import { z } from "zod";
-import { AGENT_SYSTEM_TURN_PROMPT } from "../../persistence/sessionStore.js";
+import { AGENT_SYSTEM_TURN_PROMPT, isSessionOwner } from "../../persistence/sessionStore.js";
 import { getRequestOrigin } from "./requestOrigin.js";
 import type { SessionEndpointsContext } from "./context.js";
 import type { TurnAttachment } from "../../domain/turnTypes.js";
@@ -44,10 +44,10 @@ export function setupSessionEndpoints(ctx: SessionEndpointsContext, server: IHtt
     request_schema: getSessionsBodySchema,
     handler: async ({body, adminUser, response }) => {
       const data = body as z.infer<typeof getSessionsBodySchema>;
-      const userId = adminUser!.pk;
+      const userId = String(adminUser!.pk);
       const limit = data.limit ?? 20;
       const sessions = await ctx.adminforth.resource(ctx.options.sessionResource.resourceId).list(
-        [Filters.EQ(ctx.options.sessionResource.askerIdField, userId)], limit, undefined, [Sorts.DESC(ctx.options.sessionResource.createdAtField)]
+        [Filters.OR(Filters.EQ(ctx.options.sessionResource.askerIdField, userId), Filters.EQ(ctx.options.sessionResource.askerIdField, adminUser!.pk))], limit, undefined, [Sorts.DESC(ctx.options.sessionResource.createdAtField)]
       );
       return {
         sessions: sessions.map((session) => ({
@@ -68,7 +68,6 @@ export function setupSessionEndpoints(ctx: SessionEndpointsContext, server: IHtt
     request_schema: sessionIdBodySchema,
     handler: async ({body, headers, adminUser, response }) => {
       const data = body as z.infer<typeof sessionIdBodySchema>;
-      const userId = adminUser!.pk;
       const sessionId = data.sessionId;
       const session = await ctx.adminforth.resource(ctx.options.sessionResource.resourceId).get(
         [Filters.EQ(ctx.options.sessionResource.idField, sessionId)]
@@ -79,7 +78,7 @@ export function setupSessionEndpoints(ctx: SessionEndpointsContext, server: IHtt
           error: 'Session not found'
         };
       }
-      if (session[ctx.options.sessionResource.askerIdField] !== userId) {
+      if (!isSessionOwner(session[ctx.options.sessionResource.askerIdField], adminUser!)) {
         response.setStatus(403);
         return {
           error: 'Unauthorized'
@@ -144,7 +143,7 @@ export function setupSessionEndpoints(ctx: SessionEndpointsContext, server: IHtt
     handler: async ({body, adminUser, response }) => {
       const data = body as z.infer<typeof createSessionBodySchema>;
       const triggerMessage = data.triggerMessage;
-      const userId = adminUser!.pk;
+      const userId = String(adminUser!.pk);
       const title = triggerMessage?.slice(0, 40) || "New Session";
       const newSession = {
         [ctx.options.sessionResource.idField]: randomUUID(),
@@ -171,7 +170,6 @@ export function setupSessionEndpoints(ctx: SessionEndpointsContext, server: IHtt
     handler: async ({body, adminUser, response }) => {
       const data = body as z.infer<typeof sessionIdBodySchema>;
       const sessionId = data.sessionId;
-      const userId = adminUser!.pk;
       const session = await ctx.adminforth.resource(ctx.options.sessionResource.resourceId).get(
         [Filters.EQ(ctx.options.sessionResource.idField, sessionId)]
       );
@@ -181,7 +179,7 @@ export function setupSessionEndpoints(ctx: SessionEndpointsContext, server: IHtt
           error: 'Session not found'
         };
       }
-      if (session[ctx.options.sessionResource.askerIdField] !== userId) {
+      if (!isSessionOwner(session[ctx.options.sessionResource.askerIdField], adminUser!)) {
         response.setStatus(403, 'Unauthorized');
         return {
           error: 'Unauthorized'
@@ -212,7 +210,7 @@ export function setupSessionEndpoints(ctx: SessionEndpointsContext, server: IHtt
           error: 'Session not found'
         };
       }
-      if (session[ctx.options.sessionResource.askerIdField] !== adminUser!.pk) {
+      if (!isSessionOwner(session[ctx.options.sessionResource.askerIdField], adminUser!)) {
         response.setStatus(403, 'Unauthorized');
         return {
           error: 'Unauthorized'
@@ -245,7 +243,7 @@ export function setupSessionEndpoints(ctx: SessionEndpointsContext, server: IHtt
           error: 'Session not found'
         };
       }
-      if (session[ctx.options.sessionResource.askerIdField] !== adminUser!.pk) {
+      if (!isSessionOwner(session[ctx.options.sessionResource.askerIdField], adminUser!)) {
         response.setStatus(403, 'Unauthorized');
         return {
           error: 'Unauthorized'
@@ -276,7 +274,7 @@ export function setupSessionEndpoints(ctx: SessionEndpointsContext, server: IHtt
           error: 'Session not found'
         };
       }
-      if (session[ctx.options.sessionResource.askerIdField] !== adminUser!.pk) {
+      if (!isSessionOwner(session[ctx.options.sessionResource.askerIdField], adminUser!)) {
         response.setStatus(403, 'Unauthorized');
         return {
           error: 'Unauthorized'

@@ -1,7 +1,7 @@
 import { ToolMessage } from "@langchain/core/messages";
 import { isGraphInterrupt } from "@langchain/langgraph";
 import type { ClientTool } from "@langchain/core/tools";
-import { createMiddleware } from "langchain";
+import { createMiddleware, ToolInvocationError } from "langchain";
 import { logger, type IAdminForth } from "adminforth";
 import { formatToolCall } from "../../tools/toolLabels.js";
 import {
@@ -11,7 +11,7 @@ import {
 import type { AgentEventEmitter } from "../../domain/agentEvents.js";
 import type { SequenceDebugCollector } from "./sequenceDebug.js";
 import type { MidConversationToolMessage } from "../agentModels.js";
-import { getErrorDetails, isAbortError } from "../../shared/errors.js";
+import { getErrorDetails, getErrorMessage, isAbortError } from "../../shared/errors.js";
 
 function getLoadedToolName(message: unknown) {
   if (!ToolMessage.isInstance(message) || message.name !== "fetch_tool_schema") {
@@ -127,7 +127,8 @@ export function createMcpToolsMiddleware(
           throw error;
         }
 
-        const message = error instanceof Error ? error.message : String(error);
+        // LangChain puts the stack of the cause into the message of a ToolInvocationError
+        const message = getErrorMessage(ToolInvocationError.isInstance(error) ? error.toolError : error);
 
         logger.error(
           `Error calling tool "${request.toolCall.name}": ${getErrorDetails(error)}`,

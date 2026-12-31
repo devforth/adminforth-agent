@@ -122,7 +122,7 @@ sequenceDiagram
         M-->>LLM: reasoning and text deltas
         LLM-->>UI: reasoning-delta and text-delta frames
         M-->>LLM: tool call
-        alt tool has destructiveHint (agent.requiresHumanApproval)
+        alt tool has destructiveHint (endpoint without agent.onlyReadsData)
             LLM-->>UI: data-interrupt, generation pauses
             U->>UI: approve or reject
             UI->>EP: POST /agent/approval
@@ -144,7 +144,8 @@ Two side channels run on top of that flow:
 
 - **Steering** — `POST /agent/steer` buffers a message in the in-process `SteerBuffer`;
   the `beforeModel` steer middleware folds it in as a user message before the next model
-  call and emits `data-steer-applied` on the turn's already-open stream.
+  call and emits `data-steer-applied` on the turn's already-open stream. A message that no
+  running turn can take is refused with 409, and the chat sends it after the turn instead.
 - **Editing / branching** — `POST /agent/edit` forks from the previous turn's stored
   checkpoint id, truncates the later turns, and regenerates. Requires both
   `checkpointResource` and `turnResource.checkpointIdField`.
@@ -476,7 +477,7 @@ the chart's tooltip and follows its mark links on the frame's behalf (links of t
 
 ## Human-in-the-loop approvals
 
-Tools whose endpoint sets `agent.requiresHumanApproval`, which the MCP server marks with
+Tools whose endpoint does not set `agent.onlyReadsData`, which the MCP server marks with
 `destructiveHint`, trigger an approval interrupt: generation pauses and the UI shows an
 approve/reject prompt. The client resolves it via `POST /agent/approval`, and the run resumes
 (or, on reject, the model is told the action was declined).

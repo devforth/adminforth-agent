@@ -9,6 +9,7 @@ import { PRE_SESSION_ID } from './constants';
 export type QueuedMessage = {
   id: string;
   text: string;
+  isSteering?: boolean;
 };
 
 type CreateAgentSteerQueueOptions = {
@@ -52,11 +53,7 @@ export function createAgentSteerQueue({
   //    without duplicating the frozen block.
   // If that internal shape isn't present (not streaming, or a future SDK change), we fall
   // back to inserting the steer just above the streaming assistant.
-  async function injectSteerMessage(text: string) {
-    const chat = currentChat.value;
-    if (!chat) {
-      return;
-    }
+  function injectSteerMessage(chat: Chat<any>, text: string) {
     const steerMessage: IMessage = {
       id: randomBrowserUUID(),
       role: 'user',
@@ -149,28 +146,27 @@ export function createAgentSteerQueue({
   async function steerQueuedMessage(id: string) {
     const item = queue.value.find((candidate: QueuedMessage) => candidate.id === id);
     const sessionId = activeSessionId.value;
+    const chat = currentChat.value;
     // A steer is only consumed before a subsequent model call. Once the assistant is
     // streaming its final text there is no such call left, so retain this item for the
     // normal FIFO follow-up instead of silently losing the instruction server-side.
-    if (!item || !sessionId || sessionId === PRE_SESSION_ID || isFinalResponseStreaming.value) {
+    if (!item || item.isSteering || !chat || !sessionId || sessionId === PRE_SESSION_ID || isFinalResponseStreaming.value) {
+      return;
+    }
+    item.isSteering = true;
+    const res = await callAdminForthApi({
+      method: 'POST',
+      path: '/agent/steer',
+      body: { sessionId, message: item.text },
+    });
+    item.isSteering = false;
+    // a refused message waits in the queue for the next turn, which may have taken it already
+    if (!res?.ok || !queue.value.includes(item)) {
       return;
     }
     removeQueuedMessage(id);
-    injectSteerMessage(item.text);
+    injectSteerMessage(chat, item.text);
     void persistSteerMessage(sessionId, item.text);
-
-    try {
-      const res = await callAdminForthApi({
-        method: 'POST',
-        path: '/agent/steer',
-        body: { sessionId, message: item.text },
-      });
-      if (res?.error) {
-        console.error('Error steering agent:', res.error);
-      }
-    } catch (error) {
-      console.error('Error steering agent', error);
-    }
   }
 
   function flushNext() {

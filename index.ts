@@ -195,8 +195,10 @@ export default class AdminForthAgentPlugin extends AdminForthPlugin {
       handleTurn: this.runTurnUseCase.handleTurn.bind(this.runTurnUseCase),
       handleEditTurn: this.runTurnUseCase.handleEditTurn.bind(this.runTurnUseCase),
       handleSpeechTurn: this.speechTurnService.handle.bind(this.speechTurnService),
-      steer: async ({ sessionId, message, adminUser }) => {
-        await this.runTurnUseCase.assertSessionOwnership(sessionId, adminUser);
+      steer: (sessionId, message) => {
+        if (!this.steerBuffer.accepts(sessionId)) {
+          return null;
+        }
         const { id } = this.steerBuffer.add(sessionId, message);
         return { id, queued: this.steerBuffer.size(sessionId) };
       },

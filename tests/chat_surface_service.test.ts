@@ -139,6 +139,41 @@ describe('adminforth-agent chat surface authorization', () => {
       adminUser: expect.objectContaining({ pk: 'user-1' }),
     }));
   });
+
+  it("finds a user with an integer id that SQLite stored as '7.0' in the text column", async () => {
+    const getUser = jest.fn().mockResolvedValue(null);
+    const adminforth = {
+      config: {
+        auth: { usersResourceId: 'admin_users' },
+        resources: [{ resourceId: 'admin_users', columns: [{ name: 'id', primaryKey: true, type: 'integer' }] }],
+      },
+      resource: () => ({
+        list: async () => [{ externalUserId: 'telegram-user-1', adminUserId: '7.0' }],
+        get: getUser,
+      }),
+    };
+    const service = new ChatSurfaceService(() => adminforth as any, OPTIONS, {} as any, jest.fn() as any, jest.fn() as any);
+
+    await service['getAdminUserRecordForChatSurface'](ADAPTER, INCOMING);
+
+    expect(getUser).toHaveBeenCalledWith([expect.objectContaining({ field: 'id', value: '7' })]);
+  });
+});
+
+describe('adminforth-agent chat surface answers', () => {
+  it('separates the texts of two model messages with an empty line', async () => {
+    const { service, handleTurn } = buildService({ id: 'user-1', email: 'user@example.com' }, []);
+    const sink = { emit: jest.fn(), close: jest.fn() };
+    (handleTurn as any).mockImplementation(async ({ emit }: any) => {
+      await emit({ type: 'text-delta', delta: 'Let me look.' });
+      await emit({ type: 'text-break' });
+      await emit({ type: 'text-delta', delta: '| a | b |' });
+    });
+
+    await service.handleMessage(ADAPTER, INCOMING, sink as any, buildRequest());
+
+    expect(sink.emit.mock.calls.map(([event]: any) => event.delta).join('')).toBe('Let me look.\n\n| a | b |');
+  });
 });
 
 describe('adminforth-agent chat surface voice messages', () => {

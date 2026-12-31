@@ -222,6 +222,24 @@ describe('RunTurnUseCase.handleTurn', () => {
     expect('messages' in llm.calls[0].input).toBe(true);
   });
 
+  it('stores the texts of separate model messages as separate paragraphs', async () => {
+    const chart = '```vega-lite\n{"mark":"bar"}\n```';
+    const { useCase, sessions } = buildUseCase({
+      streamFor: () => streamOf(
+        { kind: 'text', delta: 'Let me look ', step: 4 },
+        { kind: 'text', delta: 'at the data.', step: 4 },
+        { kind: 'text', delta: chart, step: 9 },
+      ),
+    });
+
+    const { input, events } = makeInput();
+
+    await useCase.handleTurn(input as any);
+
+    expect(sessions.calls.saveTurnResponse[0].responseText).toBe(`Let me look at the data.\n\n${chart}`);
+    expect(events.filter((e) => e.type === 'text-break')).toHaveLength(1);
+  });
+
   it('emits one continue offer after the final text when the call budget ran out', async () => {
     const { useCase } = buildUseCase({
       streamFor: () => streamOf({ kind: 'continue-offer' }, text('Updated 5 games, 7 left.'), { kind: 'continue-offer' }),
@@ -362,9 +380,47 @@ describe('RunTurnUseCase.handleTurn', () => {
     expect(sessions.calls.saveTurnResponse).toHaveLength(1);
   });
 
+  it('saves the text shown before a failure, with the error under it', async () => {
+    const { useCase, sessions } = buildUseCase({
+      hasPersistentCheckpointer: true,
+      pendingInterrupts: [{ id: 'int-1', count: 1, requests: [] }],
+      initialResponse: 'I will delete post 4.',
+      streamFor: async function* () {
+        yield { kind: 'text', delta: 'Post 4 is deleted.', step: 4 };
+        yield { kind: 'text', delta: 'Post 5', step: 9 };
+        throw new Error('overloaded');
+      },
+    });
+    const { input, events } = makeInput({ approval: { decision: 'approve', interruptId: 'int-1' } });
+
+    const result = await useCase.handleTurn(input as any);
+
+    expect(sessions.calls.saveTurnResponse[0].responseText).toBe('I will delete post 4.\n\nPost 4 is deleted.\n\nPost 5\n\nError: overloaded');
+    // the user already has the text on the screen
+    expect(result).toMatchObject({ failed: true, text: 'overloaded' });
+    expect(events.find((e) => e.type === 'error').error).toBe('overloaded');
+  });
+
+  it('saves the text shown before a stop, without a chart that is not complete', async () => {
+    const controller = new AbortController();
+    const { useCase, sessions } = buildUseCase({
+      streamFor: async function* () {
+        yield text('partial');
+        yield text('\n```vega-lite\n{"mark":');
+        controller.abort();
+        yield text(' never shown');
+      },
+    });
+    const { input } = makeInput({ abortSignal: controller.signal });
+
+    await useCase.handleTurn(input as any);
+
+    expect(sessions.calls.saveTurnResponse[0].responseText).toBe('partial');
+  });
+
   it('emits a HITL interrupt and resumes via a provider-agnostic resume payload on approval', async () => {
     const { useCase, llm, sessions } = buildUseCase({
-      initialResponse: 'prev ',
+      initialResponse: 'prev',
       streamFor: (call) =>
         call === 1
           ? streamOf(
@@ -388,9 +444,9 @@ describe('RunTurnUseCase.handleTurn', () => {
     expect(llm.calls).toHaveLength(2);
     expect('messages' in llm.calls[1].input).toBe(false);
     expect('resume' in llm.calls[1].input).toBe(true);
-    // initialResponse ('prev ') is prepended to the resumed streamed text.
-    expect(result.text).toBe('prev Done');
-    expect(second.events.find((e) => e.type === 'response').text).toBe('prev Done');
+    // initialResponse ('prev') is prepended to the resumed streamed text.
+    expect(result.text).toBe('prev\n\nDone');
+    expect(second.events.find((e) => e.type === 'response').text).toBe('prev\n\nDone');
   });
 
   it('drops an answered approval from the pending list when the turn pauses again', async () => {
@@ -455,7 +511,7 @@ describe('RunTurnUseCase.handleTurn', () => {
   it('with a persistent checkpointer, resumes from checkpoint state (ignoring the local cache)', async () => {
     const { useCase, llm } = buildUseCase({
       hasPersistentCheckpointer: true,
-      initialResponse: 'prev ',
+      initialResponse: 'prev',
       pendingInterrupts: [{ id: 'int-1', count: 1, requests: [] }],
       streamFor: () => streamOf(text('Resumed')),
     });
@@ -466,7 +522,7 @@ describe('RunTurnUseCase.handleTurn', () => {
     expect(llm.getPendingInterruptsCalls).toHaveLength(1);
     expect(llm.calls).toHaveLength(1);
     expect('resume' in llm.calls[0].input).toBe(true);
-    expect(result.text).toBe('prev Resumed');
+    expect(result.text).toBe('prev\n\nResumed');
   });
 
   it('surfaces a checkpoint read failure as a real error, not "no pending approval"', async () => {

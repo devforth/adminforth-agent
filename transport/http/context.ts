@@ -32,7 +32,7 @@ export type AgentEndpointsContext = {
   handleTurn(input: HandleTurnInput): Promise<RunAndPersistAgentResponseResult>;
   handleEditTurn(input: HandleEditTurnInput): Promise<RunAndPersistAgentResponseResult>;
   handleSpeechTurn(input: HandleSpeechTurnInput): Promise<RunAndPersistAgentResponseResult | null>;
-  steer(input: { sessionId: string; message: string; adminUser: any }): Promise<{ id: string; queued: number }>;
+  steer(sessionId: string, message: string): { id: string; queued: number } | null;
   createAttachmentUploadUrl(input: {
     sessionId: string;
     filename: string;
@@ -64,7 +64,7 @@ export type AgentEndpointsContext = {
 
 export type CoreEndpointsContext = Pick<
   AgentEndpointsContext,
-  "options" | "imageAttachmentsLimits" | "handleTurn" | "handleEditTurn" | "handleSpeechTurn" | "steer"
+  "adminforth" | "options" | "imageAttachmentsLimits" | "handleTurn" | "handleEditTurn" | "handleSpeechTurn" | "steer"
   | "createAttachmentUploadUrl"
 >;
 

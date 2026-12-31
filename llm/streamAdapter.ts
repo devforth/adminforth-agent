@@ -122,7 +122,7 @@ export function parseRawStreamChunk(entry: RawStreamEntry): AgentStreamChunk[] {
     chunks.push({ kind: "reasoning", delta: reasoning });
   }
   if (text) {
-    chunks.push({ kind: "text", delta: text });
+    chunks.push({ kind: "text", delta: text, step: metadata?.langgraph_step });
   }
 
   return chunks;
