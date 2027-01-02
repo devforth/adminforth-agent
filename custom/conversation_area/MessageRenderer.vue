@@ -79,6 +79,7 @@
 
 <script setup lang="ts">
   import { computed } from 'vue';
+  import { useClipboard } from '@vueuse/core';
   import { IconCopy, IconPencil } from '@iconify-prerendered/vue-lucide';
   import { Button } from '@/afcl';
   import TextRenderer from './TextRenderer.vue';
@@ -158,7 +159,7 @@
   }
 
   function copyMessageToClipboard() {
-    navigator.clipboard.writeText(copyableText.value)
+    (navigator.clipboard?.writeText(copyableText.value) ?? useClipboard({ legacy: true }).copy(copyableText.value))
       .then(() => {
         alert({ message: 'Message copied to clipboard', variant: 'success' });
       })

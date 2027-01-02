@@ -1,8 +1,18 @@
 import { i18nInstance } from '@/i18n';
+import { handleNotAuthorized } from '@/utils';
 import { IMessage, IPart } from "./types";
 
 export function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/** fetch for the streamed endpoints. Like callAdminForthApi, it opens the login page when the session is over. */
+export async function agentFetch(...args: Parameters<typeof fetch>): Promise<Response> {
+  const response = await fetch(...args);
+  if (response.status === 401) {
+    await handleNotAuthorized();
+  }
+  return response;
 }
 
 /** Translates outside of components, where `$t` is not available. */

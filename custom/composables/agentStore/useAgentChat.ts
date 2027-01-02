@@ -1,8 +1,9 @@
 import { DefaultChatTransport } from 'ai';
 import { shallowRef, watch, type Ref } from 'vue';
 import { Chat } from '../../chat';
+import { DISMISSED_OFFER_KEY } from './constants';
 import { getCurrentPageContext } from './pageContext';
-import { getErrorMessage } from '../../utils';
+import { agentFetch, getErrorMessage } from '../../utils';
 import type { IApprovalDescription, IAttachmentRef, IMessageAttachment } from '../../types';
 // const { DefaultChatTransport } = await import('ai');
 
@@ -18,6 +19,7 @@ type CreateAgentChatManagerOptions = {
   activeModeName: Ref<string | null>;
   onOpenPage: (targetPath: string) => void;
   onToolApprovalRequest: (sessionId: string, approvals: IApprovalDescription[]) => void;
+  onUnauthorized: () => void;
 };
 
 export function createAgentChatManager({
@@ -26,9 +28,12 @@ export function createAgentChatManager({
   activeModeName,
   onOpenPage,
   onToolApprovalRequest,
+  onUnauthorized,
 }: CreateAgentChatManagerOptions) {
   const chats = new Map<string, Chat<any>>();
   const currentChat = shallowRef<Chat<any> | null>();
+  // the turn after an answered approval runs outside of the SDK, by chat id
+  const approvalRequests = new Map<string, AbortController>();
   const agentApiBase = `${(import.meta as AgentImportMeta).env.VITE_ADMINFORTH_PUBLIC_PATH || ''}/adminapi/v1/agent`;
 
   function replaceLastMessage(message: any) {
@@ -58,16 +63,16 @@ export function createAgentChatManager({
     return assistantMessage;
   }
 
-  function appendTextDelta(delta: string) {
+  function appendTextDelta(delta: string, type: 'text' | 'reasoning' = 'text') {
     const assistantMessage = getOrCreateAssistantMessage();
     const lastPart = assistantMessage.parts.at(-1);
 
-    if (lastPart?.type === 'text') {
+    if (lastPart?.type === type) {
       lastPart.text = `${lastPart.text ?? ''}${delta}`;
       lastPart.state = 'streaming';
     } else {
       assistantMessage.parts.push({
-        type: 'text',
+        type,
         text: delta,
         state: 'streaming',
       });
@@ -76,11 +81,11 @@ export function createAgentChatManager({
     replaceLastMessage(assistantMessage);
   }
 
-  function finishTextPart() {
+  function finishTextPart(type: 'text' | 'reasoning' = 'text') {
     const assistantMessage = currentChat.value?.lastMessage;
     const lastPart = assistantMessage?.parts.at(-1);
 
-    if (assistantMessage?.role === 'assistant' && lastPart?.type === 'text') {
+    if (assistantMessage?.role === 'assistant' && lastPart?.type === type) {
       lastPart.state = 'done';
       replaceLastMessage(assistantMessage);
     }
@@ -149,6 +154,16 @@ export function createAgentChatManager({
 
     if (dataPart?.type === 'text-end') {
       finishTextPart();
+      return;
+    }
+
+    if (dataPart?.type === 'reasoning-delta' && typeof dataPart.delta === 'string') {
+      appendTextDelta(dataPart.delta, 'reasoning');
+      return;
+    }
+
+    if (dataPart?.type === 'reasoning-end') {
+      finishTextPart('reasoning');
       return;
     }
 
@@ -230,6 +245,13 @@ export function createAgentChatManager({
         transport: new DefaultChatTransport({
           api: `${agentApiBase}/response`,
           credentials: 'include',
+          async fetch(...args) {
+            const response = await agentFetch(...args);
+            if (response.status === 401) {
+              onUnauthorized();
+            }
+            return response;
+          },
           prepareSendMessagesRequest({ requestMetadata }: any) {
             const message = lastMessage.value;
             const headers = {
@@ -281,12 +303,20 @@ export function createAgentChatManager({
     for (const chat of chats.values()) {
       void chat.stop();
     }
+    for (const request of approvalRequests.values()) {
+      request.abort();
+    }
     chats.clear();
     currentChat.value = null;
   }
 
+  function abortCurrentApprovalRequest() {
+    approvalRequests.get(currentChat.value?.id ?? '')?.abort();
+  }
+
   function abortCurrentChatRequest() {
     currentChat.value?.stop();
+    abortCurrentApprovalRequest();
   }
 
   function isChatBusy() {
@@ -295,6 +325,7 @@ export function createAgentChatManager({
   }
 
   async function stopActiveTurnAndWaitForIdle() {
+    abortCurrentApprovalRequest();
     const chat = currentChat.value;
     if (!chat || !isChatBusy()) {
       return;
@@ -356,16 +387,18 @@ export function createAgentChatManager({
     }
     lastMessage.value = text;
     lastAttachments.value = attachments.refs;
+    sessionStorage.removeItem(DISMISSED_OFFER_KEY + turnId);
     await chat.sendMessage(
       { text, messageId, metadata: { turnId, attachments: attachments.shown } },
       { metadata: { editTurnId: turnId } },
     );
   }
 
-  async function submitToolApproval(sessionId: string, interruptId: string, decision: 'approve' | 'reject') {
-    const response = await fetch(`${agentApiBase}/approval`, {
+  async function requestToolApproval(sessionId: string, interruptId: string, decision: 'approve' | 'reject', signal: AbortSignal) {
+    const response = await agentFetch(`${agentApiBase}/approval`, {
       method: 'POST',
       credentials: 'include',
+      signal,
       headers: {
         Accept: 'text/event-stream',
         'Content-Type': 'application/json',
@@ -386,6 +419,22 @@ export function createAgentChatManager({
     }
 
     await consumeAgentStream(response);
+  }
+
+  async function submitToolApproval(sessionId: string, interruptId: string, decision: 'approve' | 'reject') {
+    const chatId = currentChat.value?.id ?? '';
+    const controller = new AbortController();
+    approvalRequests.set(chatId, controller);
+    try {
+      await requestToolApproval(sessionId, interruptId, decision, controller.signal);
+    } catch (error) {
+      // Stop ends the turn, but the approval is answered: the approved tool may already have run
+      if (!controller.signal.aborted) {
+        throw error;
+      }
+    } finally {
+      approvalRequests.delete(chatId);
+    }
   }
 
   return {

@@ -37,6 +37,8 @@ type SessionTurn = {
   /** Time of the last event, Infinity while it waits for the turn before it. */
   activeAt: number;
   stop: AbortController;
+  /** The next turn did not wait for its end, so the tip of the thread is not from this one. */
+  overtaken?: boolean;
 };
 
 type PreparedTurn = {
@@ -54,6 +56,8 @@ type PreparedTurn = {
   resume?: { decision: "approve" | "reject"; interrupts?: PendingInterrupt[] };
   initialResponse?: string;
   branchFromCheckpointId?: string;
+  /** The tip of the thread before an edit, the edited branch has another one as soon as it begins. */
+  checkpointBeforeEdit?: string | null;
 };
 
 function buildHitlDecision(decision: "approve" | "reject", prompt?: string) {
@@ -280,6 +284,7 @@ export class RunTurnUseCase {
 
     const previous = agentTurns[targetIndex - 1];
     let branchFromCheckpointId: string | undefined;
+    let checkpointBeforeEdit: string | null | undefined;
     if (previous) {
       if (!previous.checkpointId) {
         throw new Error(
@@ -287,6 +292,12 @@ export class RunTurnUseCase {
         );
       }
       branchFromCheckpointId = previous.checkpointId;
+      checkpointBeforeEdit = await this.deps.llm.getLatestCheckpointId({
+        completionAdapter: mode.completionAdapter,
+        sessionId: input.sessionId,
+        adminUser: input.adminUser,
+        adminPublicOrigin: input.adminPublicOrigin,
+      });
     } else {
       // No earlier turn to fork from — drop the whole thread and start fresh.
       await this.deps.llm.resetThreadCheckpoints({
@@ -325,6 +336,7 @@ export class RunTurnUseCase {
       observability: { emit: input.emit, sequenceDebugSink },
       freshPrompt: true,
       branchFromCheckpointId,
+      checkpointBeforeEdit,
     };
   }
 
@@ -498,6 +510,11 @@ export class RunTurnUseCase {
           throw new DOMException("This operation was aborted", "AbortError");
         }
 
+        if (chunk.kind !== "text") {
+          // these end the text block in the chat, a "`" held back would open the next one
+          await textBuffer.flush(emitText);
+        }
+
         if (chunk.kind === "interrupt") {
           interrupted = true;
           await this.handleInterrupt(prepared, chunk.interrupt, chunk.descriptors);
@@ -516,7 +533,7 @@ export class RunTurnUseCase {
           continue;
         }
 
-        if (chunk.delta) {
+        if (chunk.kind === "text" && chunk.delta) {
           // a chart, a table or a heading of the next model message has to start on its own line
           if (lastTextStep !== undefined && chunk.step !== lastTextStep) {
             await textBuffer.flush(emitText);
@@ -570,7 +587,7 @@ export class RunTurnUseCase {
           sessionTurn.activeAt = performance.now();
           await input.emit?.(event);
         },
-      });
+      }, sessionTurn);
     });
     const end = turn.then(() => {}, () => {}).then(() => {
       this.answeredInterrupts.delete(interruptId!);
@@ -597,6 +614,7 @@ export class RunTurnUseCase {
           turn.stop.abort();
         }
         if (now - stoppedAt >= STOP_GRACE_MS) {
+          turn.overtaken = true;
           resolve();
         }
       }, 1000).unref();
@@ -605,7 +623,7 @@ export class RunTurnUseCase {
     clearInterval(timer);
   }
 
-  private async runTurn(input: RunAndPersistAgentResponseInput): Promise<RunAndPersistAgentResponseResult> {
+  private async runTurn(input: RunAndPersistAgentResponseInput, sessionTurn: SessionTurn): Promise<RunAndPersistAgentResponseResult> {
     const prepared = await this.prepareTurn(input);
     await prepared.observability.emit?.({
       type: "turn-persisted",
@@ -639,11 +657,11 @@ export class RunTurnUseCase {
       fullResponse = fullResponse ? `${fullResponse}\n\nError: ${errorMessage}` : errorMessage!;
     }
 
-    // Record the turn's tip checkpoint id ONLY on success, so message editing can
-    // fork from it. On abort/failure leave the previous value untouched (undefined =
-    // don't overwrite). Never let a checkpoint read break response persistence.
+    // Record the turn's tip checkpoint id, so message editing can fork from it. A stopped or
+    // failed turn needs it too: the next message is edited from there. Never let a checkpoint
+    // read break response persistence.
     let checkpointId: string | null | undefined;
-    if (!aborted && !failed && this.deps.turnCheckpointsEnabled) {
+    if (this.deps.turnCheckpointsEnabled && !sessionTurn.overtaken) {
       try {
         checkpointId = await this.deps.llm.getLatestCheckpointId({
           completionAdapter: prepared.mode.completionAdapter,
@@ -651,6 +669,10 @@ export class RunTurnUseCase {
           adminUser: prepared.context.adminUser,
           adminPublicOrigin: prepared.context.adminPublicOrigin,
         });
+        // an edit stopped before its branch began: the tip still has the messages the edit removed
+        if ((aborted || failed) && checkpointId && checkpointId === prepared.checkpointBeforeEdit) {
+          checkpointId = prepared.branchFromCheckpointId;
+        }
       } catch (error) {
         logger.warn(`Failed to read latest checkpoint id for turn "${prepared.turnId}": ${getErrorMessage(error)}`);
         checkpointId = undefined;

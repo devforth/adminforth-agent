@@ -18,7 +18,7 @@
         <IconPlay class="h-4 w-4" />
         {{ $t('Continue') }}
       </Button>
-      <Button variant="secondary" size="sm" type="button" @click="dismissed = true">
+      <Button variant="secondary" size="sm" type="button" @click="dismiss">
         {{ $t('Cancel') }}
       </Button>
     </div>
@@ -28,10 +28,19 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { useAgentStore } from '../composables/useAgentStore';
+import { DISMISSED_OFFER_KEY } from '../composables/agentStore/constants';
 import { Button } from '@/afcl';
 import { IconHourglass, IconPlay } from '@iconify-prerendered/vue-lucide';
 
 const agentStore = useAgentStore();
+// a voice message has no turn id until the chat is loaded again
+const turnId = [...agentStore.getCurrentChat()?.messages ?? []].reverse().find((m: any) => m.role === 'user')?.metadata?.turnId;
 // The agent is already idle when this card shows, so cancel only hides the card: nothing to stop.
-const dismissed = ref(false);
+const dismissed = ref(Boolean(turnId && sessionStorage.getItem(DISMISSED_OFFER_KEY + turnId)));
+
+function dismiss() {
+  dismissed.value = true;
+  // the card comes back with the stored chat, also after a reload of the page
+  if (turnId) sessionStorage.setItem(DISMISSED_OFFER_KEY + turnId, '1');
+}
 </script>

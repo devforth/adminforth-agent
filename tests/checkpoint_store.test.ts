@@ -12,7 +12,16 @@ function fakeAdminforth() {
   const rows: any[] = [];
   const resource = {
     async create(row: any) {
+      if (rows.some(({ id }) => id === row.id)) {
+        throw new Error('duplicate key value violates unique constraint "checkpoints_pkey"');
+      }
       rows.push({ ...row });
+    },
+    async get([{ value }]: any[]) {
+      return rows.find(({ id }) => id === value) ?? null;
+    },
+    async update(rowId: string, values: any) {
+      Object.assign(rows.find(({ id }) => id === rowId), values);
     },
     async list(filter: any, limit?: number, _offset?: number, sort: any[] = []) {
       const out = rows.filter((row) => matches(row, filter));
@@ -64,5 +73,31 @@ describe('AdminForthCheckpointSaver pending writes', () => {
       ['task-a', '__interrupt__', 'stop'],
       ['task-a', 'messages', 'A0'],
     ]);
+  });
+
+  it('stores a repeated resume over the first one and keeps the first of the other writes', async () => {
+    const { adminforth } = fakeAdminforth();
+    const saver = new AdminForthCheckpointSaver(adminforth, { checkpointResource } as any);
+    const config = { configurable: { thread_id: 't1', checkpoint_ns: '', checkpoint_id: 'cp1' } };
+    await saver.put({ configurable: { thread_id: 't1', checkpoint_ns: '' } }, { ...emptyCheckpoint(), id: 'cp1' }, {} as any, {});
+
+    await saver.putWrites(config, [['__resume__', 'approve']], 'task-a');
+    await saver.putWrites(config, [['messages', 'first']], 'task-a');
+    await saver.putWrites(config, [['__resume__', 'reject']], 'task-a');
+    await saver.putWrites(config, [['messages', 'second']], 'task-a');
+
+    expect((await saver.getTuple(config))?.pendingWrites).toEqual([
+      ['task-a', '__resume__', 'reject'],
+      ['task-a', 'messages', 'first'],
+    ]);
+  });
+
+  it('passes on an error of a write that was not stored', async () => {
+    const { adminforth } = fakeAdminforth();
+    const resource = { ...adminforth.resource(), create: async () => { throw new Error('connection lost'); } };
+    const saver = new AdminForthCheckpointSaver({ resource: () => resource }, { checkpointResource } as any);
+    const config = { configurable: { thread_id: 't1', checkpoint_ns: '', checkpoint_id: 'cp1' } };
+
+    await expect(saver.putWrites(config, [['messages', 'x']], 'task-a')).rejects.toThrow('connection lost');
   });
 });

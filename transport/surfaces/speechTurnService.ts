@@ -48,10 +48,6 @@ export class SpeechTurnService {
 
     const prompt = transcription.text;
     if (!prompt) {
-      await input.emit({
-        type: "error",
-        error: "Speech transcription is empty",
-      });
       await input.emit({ type: "finish" });
       return null;
     }
@@ -62,6 +58,7 @@ export class SpeechTurnService {
       language: transcription.language,
     });
 
+    let isContinueOffered = false;
     const agentResponse = await this.runAndPersistAgentResponse({
       prompt,
       sessionId: input.sessionId,
@@ -75,6 +72,8 @@ export class SpeechTurnService {
       emit: async (event) => {
         if (event.type === "tool-call" || event.type === "open-page") {
           await input.emit(event);
+        } else if (event.type === "continue-offer") {
+          isContinueOffered = true;
         }
       },
       failureLogMessage: input.failureLogMessage ?? "Agent speech response failed",
@@ -108,6 +107,10 @@ export class SpeechTurnService {
         sessionId: input.sessionId,
         turnId: agentResponse.turnId,
       });
+      // the card belongs under the answer, which the client gets only now
+      if (isContinueOffered) {
+        await input.emit({ type: "continue-offer" });
+      }
       if (!sanitizeSpeechText(agentResponse.text)) {
         await input.emit({ type: "finish" });
         return agentResponse;

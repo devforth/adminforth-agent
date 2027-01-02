@@ -31,3 +31,6 @@ export enum RESERVED_SYSTEM_MESSAGE_CONTENT {
   END_AUDIO_CHAT = 'END_AUDIO_CHAT',
   AGENT_RESPONSE_ABORTED = 'AGENT_RESPONSE_ABORTED'
 }
+
+// sessionStorage: turns whose "Continue" card the user has closed
+export const DISMISSED_OFFER_KEY = 'af-agent-dismissed-offer-';

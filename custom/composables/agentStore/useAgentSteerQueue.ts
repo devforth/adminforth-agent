@@ -26,6 +26,7 @@ export function createAgentSteerQueue({
   sendMessage,
 }: CreateAgentSteerQueueOptions) {
   const queue = ref<QueuedMessage[]>([]);
+  let lastSteerSave: Promise<void> = Promise.resolve();
 
   function enqueue(text: string) {
     const message = text.trim();
@@ -128,7 +129,12 @@ export function createAgentSteerQueue({
   // Persist the steer by appending it onto the running turn's prompt (display only — the
   // LLM already has it via the running turn + checkpointer, so this never re-enters the
   // model context). The backend adds the marker; the reload path splits it back out.
-  async function persistSteerMessage(sessionId: string, text: string) {
+  function persistSteerMessage(sessionId: string, text: string) {
+    // one at a time: the server reads the prompt and writes it back, so parallel saves lose steers
+    lastSteerSave = lastSteerSave.then(() => saveSteerMessage(sessionId, text));
+  }
+
+  async function saveSteerMessage(sessionId: string, text: string) {
     try {
       const res = await callAdminForthApi({
         method: 'POST',

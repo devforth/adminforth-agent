@@ -109,10 +109,6 @@ export class AdminForthCheckpointSaver extends BaseCheckpointSaver {
     return WRITES_IDX_MAP[channel] ?? index;
   }
 
-  private isDuplicateCheckpointWriteError(error: unknown): boolean {
-    return error instanceof Error && error.message.includes("UNIQUE constraint failed");
-  }
-
   async put(
     config: RunnableConfig,
     checkpoint: Checkpoint,
@@ -165,16 +161,18 @@ export class AdminForthCheckpointSaver extends BaseCheckpointSaver {
     await Promise.all(
       writes.map(async ([channel, value], index) => {
         const writeIndex = this.getWriteIndex(channel, index);
+        const rowId = this.buildWritesRowId(
+          threadId,
+          storedCheckpointNs,
+          checkpointId,
+          taskId,
+          writeIndex,
+        );
+        const writesPayload = await this.serialize([channel, value, taskPath ?? ""] satisfies StoredWrite);
 
         try {
           await this.resource().create({
-            [r.idField]: this.buildWritesRowId(
-              threadId,
-              storedCheckpointNs,
-              checkpointId,
-              taskId,
-              writeIndex,
-            ),
+            [r.idField]: rowId,
             [r.threadIdField]: threadId,
             [r.checkpointNamespaceField]: storedCheckpointNs,
             [r.checkpointIdField]: checkpointId,
@@ -185,12 +183,18 @@ export class AdminForthCheckpointSaver extends BaseCheckpointSaver {
             [r.createdAtField]: createdAt,
             [r.checkpointPayloadField]: null,
             [r.metadataPayloadField]: null,
-            [r.writesPayloadField]: await this.serialize([channel, value, taskPath ?? ""] satisfies StoredWrite),
+            [r.writesPayloadField]: writesPayload,
             [r.schemaVersionField]: 1,
           });
         } catch (error) {
-          if (!this.isDuplicateCheckpointWriteError(error)) {
+          // every database words a duplicate key error in its own way, so look for the row itself
+          if (!await this.resource().get([Filters.EQ(r.idField, rowId)])) {
             throw error;
+          }
+          // like the LangGraph savers: a new interrupt or resume (negative index) replaces the stored one,
+          // of other writes the first one stays
+          if (writeIndex < 0) {
+            await this.resource().update(rowId, { [r.writesPayloadField]: writesPayload });
           }
         }
       }),

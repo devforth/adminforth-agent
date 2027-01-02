@@ -86,9 +86,13 @@ export function parseRawStreamChunk(entry: RawStreamEntry): AgentStreamChunk[] {
         descriptors: normalizeInterrupts(interrupt),
       }];
     }
-    const budgetSpent = chunk && typeof chunk === "object"
-      && Object.values(chunk).some((update: any) => update?.budgetSpent === true);
-    return budgetSpent ? [{ kind: "continue-offer" }] : [];
+    const updates: any[] = chunk && typeof chunk === "object" ? Object.values(chunk) : [];
+    if (updates.some((update) => update?.budgetSpent === true)) {
+      return [{ kind: "continue-offer" }];
+    }
+    // read from the complete message: the tokens of some models (Gemini) carry no tool calls
+    const callsTools = updates.some((update) => update?.messages?.some?.((message: any) => message?.tool_calls?.length));
+    return callsTools ? [{ kind: "tool-call" }] : [];
   }
 
   const [token, metadata] = chunk as [any, any];

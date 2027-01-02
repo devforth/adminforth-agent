@@ -98,7 +98,7 @@ function buildRuntime(maxModelCallsPerTurn?: number, toolCallsBeforeAnswer?: num
     for await (const chunk of adaptRawStream(stream as any)) {
       chunks.push(chunk);
     }
-    return chunks;
+    return chunks.filter((chunk) => chunk.kind !== 'tool-call');
   }
 
   return { model, run };

@@ -62,12 +62,16 @@ async function toFullHdWebp(file: File): Promise<File> {
   return new File([blob], `${baseName}.${format.extension}`, { type: format.type });
 }
 
-async function uploadToSession(sessionId: string, file: File): Promise<{ ref: IAttachmentRef; url: string }> {
+/** Returns null when the server gave no answer, the reason is already shown to the user. */
+async function uploadToSession(sessionId: string, file: File): Promise<{ ref: IAttachmentRef; url: string } | null> {
   const res = await callAdminForthApi({
     method: 'POST',
     path: '/agent/attachment-upload-url',
     body: { sessionId, filename: file.name, contentType: file.type, size: file.size },
   });
+  if (!res) {
+    return null;
+  }
   if (res.error) {
     throw new Error(res.error);
   }
@@ -132,11 +136,14 @@ export function createAgentAttachments({ alert }: CreateAgentAttachmentsOptions)
     isUploading.value = true;
     try {
       const uploaded = await Promise.all(composerAttachments.map(async (attachment) => {
-        const { ref, url } = attachment.file
+        const stored = attachment.file
           ? await uploadToSession(sessionId, await toFullHdWebp(attachment.file))
           : { ref: { filePath: attachment.filePath! }, url: attachment.url };
-        return { ref, shown: { filePath: ref.filePath, url } };
+        return stored && { ref: stored.ref, shown: { filePath: stored.ref.filePath, url: stored.url } };
       }));
+      if (!uploaded.every((attachment) => attachment !== null)) {
+        return null;
+      }
       composerAttachments.forEach(freeOriginal);
       return {
         refs: uploaded.map(({ ref }) => ref),

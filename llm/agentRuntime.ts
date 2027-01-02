@@ -5,7 +5,9 @@ import {
   humanInTheLoopMiddleware,
   dynamicSystemPromptMiddleware,
 } from "langchain";
-import type { BaseCheckpointSaver } from "@langchain/langgraph";
+import { AIMessage, ToolMessage, type BaseMessage } from "@langchain/core/messages";
+import { isCommand, type BaseCheckpointSaver } from "@langchain/langgraph";
+import { RESUME } from "@langchain/langgraph-checkpoint";
 import { createMcpToolsMiddleware } from "./middleware/mcpToolsMiddleware.js";
 import { createSequenceDebugMiddleware, type SequenceDebugCollector } from "./middleware/sequenceDebug.js";
 import { createSteerMiddleware } from "./middleware/steerMiddleware.js";
@@ -35,6 +37,11 @@ function createApprovalMiddleware(toolSet: AgentToolSet) {
     descriptionPrefix: "Tool execution pending approval",
   });
 }
+
+const lostResultNote = (newAnswer: unknown) =>
+  "Error: the user already answered the approval of this call before, but its result was not saved. "
+  + "The action may already have run. Tell the user so, and check the current state before you repeat it. "
+  + `The new answer of the user was not applied: ${JSON.stringify(newAnswer)}`;
 
 /** Keeps the turn's MCP connection open until its stream is drained or abandoned. */
 async function* closeAfter<T>(stream: AsyncIterable<T>, close: () => Promise<void>) {
@@ -124,9 +131,10 @@ export class AgentRuntime {
         middleware,
       });
 
+      const graphInput = await this.replaceAnsweredResume(input);
       // stopped before the start: a run would still write its input to the thread
       input.context.abortSignal?.throwIfAborted();
-      const stream = await agent.stream(input.input as any, {
+      const stream = await agent.stream(graphInput as any, {
         streamMode: ["messages", "updates"],
         // The call budget ends the turn; this is only a backstop. A model call takes ~5-6
         // graph steps (model, tools, middleware hooks), so 10 per call leaves headroom.
@@ -155,6 +163,32 @@ export class AgentRuntime {
       await toolSet.close();
       throw error;
     }
+  }
+
+  /**
+   * The input of the run. A pending approval with a stored answer means that the step after it was not saved, so its
+   * tools may have run. LangGraph would keep that answer and run them again, whatever the new answer is, so the
+   * calls get an error result instead.
+   */
+  private async replaceAnsweredResume({ input, context }: AgentRuntimeRunInput) {
+    if (!isCommand(input)) {
+      return input;
+    }
+    const thread = await this.options.getCheckpointer().getTuple({
+      configurable: { thread_id: context.sessionId, checkpoint_ns: "" },
+    });
+    if (!thread?.pendingWrites?.some(([, channel]) => channel === RESUME)) {
+      return input;
+    }
+    const answers = (thread.checkpoint.channel_values.messages as BaseMessage[]).filter((message) => AIMessage.isInstance(message));
+    return {
+      messages: answers[answers.length - 1].tool_calls!.map(({ id, name }) => new ToolMessage({
+        name,
+        tool_call_id: id!,
+        status: "error",
+        content: lostResultNote(input.resume),
+      })),
+    };
   }
 
   private async getThreadState(input: {

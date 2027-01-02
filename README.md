@@ -406,6 +406,7 @@ That's it — a chat panel now appears in the admin UI.
 | `checkpointResource` | `ICheckpointResource` | — | Field mapping enabling the persistent LangGraph checkpointer. Falls back to in-memory `MemorySaver` when omitted. |
 | `audioAdapter` | `AudioAdapter` | — | Enables voice input/output (speech-to-text and text-to-speech). |
 | `chatSurfaceAdapters` | `ChatSurfaceAdapter[]` | — | External chat surfaces (e.g. Telegram) served via webhooks. |
+| `baseTools` | `string[] \| (name, { adminUser }) => boolean` | — | The always available tools the model may use (see [Tools & skills](#tools--skills)). All by default. |
 | `chatExternalIdentityResource` | `object` | — | Maps external chat identities (provider + external user id) to admin users. Required for chat surfaces. |
 
 ### `sessionResource` fields
@@ -441,7 +442,9 @@ To keep the model focused, tools are disclosed progressively:
 
 - Always available: the MCP tools `get_resources_list`, `get_resource`, `fetch_skill` and, with
   two-factor authentication set up, `wait_for_confirmation`; and the agent's own
-  `get_user_location`, `navigate_user` and `fetch_tool_schema`.
+  `get_user_location`, `navigate_user` and `fetch_tool_schema`. The `baseTools` option narrows
+  this set, for example `baseTools: (name) => name !== 'navigate_user'` keeps the chat from opening
+  pages by itself.
 - Every other MCP tool is named, with the first sentence of its description, in the
   description of `fetch_tool_schema`, the way MCP clients that load tool schemas on demand
   list them. The agent loads a tool with `fetch_tool_schema` before its first call, and a

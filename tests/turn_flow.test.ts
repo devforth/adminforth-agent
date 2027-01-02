@@ -240,6 +240,17 @@ describe('RunTurnUseCase.handleTurn', () => {
     expect(events.filter((e) => e.type === 'text-break')).toHaveLength(1);
   });
 
+  it('sends a backtick at the end of a text before the tool call or the approval that follows it', async () => {
+    const { useCase } = buildUseCase({
+      streamFor: () => streamOf(text('Use `id'), text('`'), { kind: 'tool-call' }, reasoning('checking'), text('Run `x`'), interrupt([])),
+    });
+    const { input, events } = makeInput();
+
+    await useCase.handleTurn(input as any);
+
+    expect(events.slice(2, -2).map((e) => e.delta ?? e.type)).toEqual(['Use `id', '`', 'checking', 'Run `x', '`', 'interrupt']);
+  });
+
   it('emits one continue offer after the final text when the call budget ran out', async () => {
     const { useCase } = buildUseCase({
       streamFor: () => streamOf({ kind: 'continue-offer' }, text('Updated 5 games, 7 left.'), { kind: 'continue-offer' }),
@@ -698,6 +709,39 @@ describe('RunTurnUseCase.handleEditTurn', () => {
     expect(sessions.calls.editTurnAndTruncateAfter[0].turnId).toBe('t1');
   });
 
+  it('stores the checkpoint of a failed turn, so the next message can be edited', async () => {
+    const { useCase, sessions } = buildUseCase({
+      turnCheckpointsEnabled: true,
+      latestCheckpointId: 'cp-failed',
+      streamFor: () => {
+        throw new Error('overloaded');
+      },
+    });
+
+    await useCase.handleTurn(makeInput().input as any);
+
+    expect(sessions.calls.saveTurnResponse[0].checkpointId).toBe('cp-failed');
+  });
+
+  it('does not store the old tip for an edit that failed before its branch began', async () => {
+    const { useCase, sessions } = buildUseCase({
+      turnCheckpointsEnabled: true,
+      latestCheckpointId: 'cp3',
+      agentTurns: [
+        { id: 't1', prompt: 'p1', response: 'r1', checkpointId: 'cp1' },
+        { id: 't2', prompt: 'p2', response: 'r2', checkpointId: 'cp2' },
+        { id: 't3', prompt: 'p3', response: 'r3', checkpointId: 'cp3' },
+      ],
+      streamFor: () => {
+        throw new Error('overloaded');
+      },
+    });
+
+    await useCase.handleEditTurn({ ...makeInput().input, turnId: 't2' } as any);
+
+    expect(sessions.calls.saveTurnResponse[0].checkpointId).toBe('cp1');
+  });
+
   it('rejects an edit when the previous turn has no stored checkpoint', async () => {
     const { useCase } = buildUseCase({
       turnCheckpointsEnabled: true,
@@ -958,6 +1002,23 @@ describe('the queue of a session', () => {
     await jest.advanceTimersByTimeAsync(10_000);
 
     expect(log).toEqual(['start first', 'end first', 'start second']);
+  });
+
+  it('does not store the tip of the next turn for a hung turn that ends late', async () => {
+    const { useCase, sessions } = buildUseCase({
+      turnCheckpointsEnabled: true,
+      streamFor: async function* (_call, { input }) {
+        if (input.messages[0].content === 'first') {
+          await pause(30 * MINUTE);
+        }
+        yield text('.');
+      },
+    });
+    void useCase.handleTurn(makeInput({ prompt: 'first' }).input as any);
+    void useCase.handleTurn(makeInput({ prompt: 'second' }).input as any);
+    await jest.advanceTimersByTimeAsync(31 * MINUTE);
+
+    expect(sessions.calls.saveTurnResponse.map((turn) => turn.checkpointId)).toEqual(['cp-latest', undefined]);
   });
 
   it('stops a hung turn and runs the waiting ones in their order', async () => {

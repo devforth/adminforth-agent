@@ -5,6 +5,7 @@ import { createMcpTool } from "./mcpTool.js";
 import { createFetchToolSchemaTool } from "./fetchToolSchema.js";
 import { createGetUserLocationTool } from "./getUserLocation.js";
 import { createNavigateUserTool } from "./navigateUser.js";
+import type { PluginOptions } from "../types.js";
 
 // MCP tools the model can call from the first step; it loads the others with fetch_tool_schema.
 const BASE_MCP_TOOL_NAMES = new Set(["fetch_skill", "get_resources_list", "get_resource", "wait_for_confirmation"]);
@@ -23,7 +24,10 @@ export type AgentToolSet = {
 };
 
 export class AgentToolProvider {
-  constructor(private readonly getAdminforth: () => IAdminForth) {}
+  constructor(
+    private readonly getAdminforth: () => IAdminForth,
+    private readonly allowedBaseTools?: PluginOptions["baseTools"],
+  ) {}
 
   async open(input: Omit<McpConnectionInput, "requestUrl">): Promise<AgentToolSet> {
     const adminforth = this.getAdminforth();
@@ -31,16 +35,20 @@ export class AgentToolProvider {
       adminforth.getPluginByClassName<McpPlugin>(MCP_PLUGIN_CLASS_NAME),
       { ...input, requestUrl: adminforth.config.baseUrlSlashed },
     );
-    const baseMcpTools = connection.tools.filter((mcpTool) => BASE_MCP_TOOL_NAMES.has(mcpTool.name));
+    const allowed = this.allowedBaseTools;
+    const isAllowed = (name: string) => !allowed || (typeof allowed === "function" ? allowed(name, input) : allowed.includes(name));
+    const baseMcpTools = connection.tools.filter((mcpTool) => BASE_MCP_TOOL_NAMES.has(mcpTool.name) && isAllowed(mcpTool.name));
     const dynamicMcpTools = connection.tools.filter((mcpTool) => !BASE_MCP_TOOL_NAMES.has(mcpTool.name));
 
     return {
       instructions: connection.instructions,
       baseTools: [
         ...baseMcpTools.map((mcpTool) => createMcpTool(mcpTool, connection)),
-        createGetUserLocationTool(),
-        createNavigateUserTool(),
-        createFetchToolSchemaTool(connection.tools, dynamicMcpTools),
+        ...[
+          createGetUserLocationTool(),
+          createNavigateUserTool(),
+          createFetchToolSchemaTool([...baseMcpTools, ...dynamicMcpTools], dynamicMcpTools),
+        ].filter((agentTool) => isAllowed(agentTool.name)),
       ],
       dynamicTools: Object.fromEntries(
         dynamicMcpTools.map((mcpTool) => [mcpTool.name, createMcpTool(mcpTool, connection)]),

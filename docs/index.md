@@ -19,9 +19,9 @@ The agent works through the tools and skills of the [MCP Server plugin](/docs/tu
 ## Installation
 
 ```bash
-pnpm add @adminforth/agent --save
-pnpm add @adminforth/mcp --save
-pnpm add @adminforth/completion-adapter-openai-responses --save
+pnpm add @adminforth/agent
+pnpm add @adminforth/mcp
+pnpm add @adminforth/completion-adapter-openai-responses
 ```
 
 Set up the MCP plugin as described in [MCP Server](/docs/tutorial/Plugins/mcp/). The agent does not start without it.

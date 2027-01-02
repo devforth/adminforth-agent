@@ -24,7 +24,12 @@ export function setupChatSurfaceEndpoints(ctx: ChatSurfaceEndpointsContext, serv
         };
 
         const incoming = await adapter.parseIncomingMessage(surfaceContext);
-        if (!incoming) return { ok: true };
+        if (!incoming) {
+          // an adapter refuses a request with a status on the raw response, without this core answers 200
+          const { statusCode } = endpointInput._raw_express_res;
+          endpointInput.response.setStatus(statusCode);
+          return { ok: statusCode < 400 };
+        }
         incoming.metadata = {
           ...incoming.metadata,
           adminPublicOrigin: getRequestOrigin(endpointInput.headers),

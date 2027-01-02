@@ -119,6 +119,12 @@ export interface PluginOptions extends PluginsCommonOptions {
   chatSurfaceAdapters?: ChatSurfaceAdapter[];
 
   /**
+   * The tools the model can call from the first step, by name, or a function that picks them per user.
+   * All of them by default.
+   */
+  baseTools?: string[] | ((name: string, ctx: { adminUser: AdminUser }) => boolean);
+
+  /**
    * Max tokens for the generation.
    * Default is 1000
    */

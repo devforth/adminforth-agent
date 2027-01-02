@@ -50,10 +50,12 @@ export type AgentEndpointsContext = {
   runAndPersistAgentResponse(input: RunAndPersistAgentResponseInput): Promise<RunAndPersistAgentResponseResult>;
   getSessionTurns(sessionId: string): Promise<SessionTurn[]>;
   getPendingApprovals(sessionId: string, adminUser: AdminUser, adminPublicOrigin: string): Promise<PendingApproval[]>;
+  /** Whether the last answer stopped at the limit of model calls. */
+  isContinueOffered(sessionId: string): Promise<boolean>;
   createNewTurn(sessionId: string, prompt: string, attachments?: string[]): Promise<string>;
   deleteSession(sessionId: string): Promise<void>;
   createSystemTurn(sessionId: string, systemMessage: string): Promise<string>;
-  appendSteerToCurrentTurn(sessionId: string, steerText: string): Promise<void>;
+  appendSteerToCurrentTurn(sessionId: string, steerText: string): Promise<boolean>;
   handleChatSurfaceMessage(
     adapter: ChatSurfaceAdapter,
     incoming: ChatSurfaceIncomingMessage,
@@ -70,7 +72,7 @@ export type CoreEndpointsContext = Pick<
 
 export type SessionEndpointsContext = Pick<
   AgentEndpointsContext,
-  "adminforth" | "options" | "getSessionTurns" | "getPendingApprovals" | "createNewTurn"
+  "adminforth" | "options" | "getSessionTurns" | "getPendingApprovals" | "isContinueOffered" | "createNewTurn"
   | "createSystemTurn" | "appendSteerToCurrentTurn" | "deleteSession"
 >;
 

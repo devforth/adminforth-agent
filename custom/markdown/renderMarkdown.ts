@@ -1,3 +1,4 @@
+import { useClipboard } from '@vueuse/core';
 import { Idiomorph } from 'idiomorph';
 import { Marked, type Tokens, type TokenizerAndRendererExtension } from 'marked';
 import remend from 'remend';
@@ -94,11 +95,12 @@ function mathExtensions(renderMath: (tex: string, displayMode: boolean, block: b
   ];
 }
 
-// confirmLeave asks the user before a link of another origin opens
+// confirmLeave asks the user before a link of another origin opens, toPanelHref gives the address of a link in the panel
 export function createMarkdownView(
   el: HTMLElement,
   labels: MarkdownLabels,
   confirmLeave: (url: string) => Promise<boolean>,
+  toPanelHref: (href: string) => string,
 ): MarkdownView {
   let text = '';
   let final = false;
@@ -177,7 +179,11 @@ export function createMarkdownView(
     vegaSpecs.clear();
     own.length = 0;
     const html = marked.parse(final ? text : remend(text, REMEND_OPTIONS), { async: false });
-    Idiomorph.morph(el, sanitizeMessage(html, own), { morphStyle: 'innerHTML', callbacks: { beforeNodeMorphed } });
+    const message = sanitizeMessage(html, own);
+    for (const link of message.querySelectorAll('a[href]')) {
+      link.setAttribute('href', toPanelHref(link.getAttribute('href')!));
+    }
+    Idiomorph.morph(el, message, { morphStyle: 'innerHTML', callbacks: { beforeNodeMorphed } });
     syncCharts();
   }
 
@@ -238,7 +244,7 @@ export function createMarkdownView(
       return;
     }
     const code = button.closest('.af-md-code')!.querySelector('pre')!.textContent!;
-    void navigator.clipboard.writeText(code).then(() => {
+    void (navigator.clipboard?.writeText(code) ?? useClipboard({ legacy: true }).copy(code)).then(() => {
       button.dataset.copied = '';
       button.textContent = labels.copied;
       setTimeout(() => {

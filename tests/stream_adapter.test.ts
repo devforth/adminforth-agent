@@ -1,4 +1,4 @@
-import { AIMessageChunk } from '@langchain/core/messages';
+import { AIMessage, AIMessageChunk } from '@langchain/core/messages';
 import { normalizeInterrupts, parseRawStreamChunk } from '../llm/streamAdapter.js';
 
 // Characterization tests for the raw LangGraph -> typed AgentStreamChunk conversion
@@ -25,6 +25,12 @@ describe('parseRawStreamChunk', () => {
       { kind: 'reasoning', delta: 'r' },
       { kind: 'text', delta: 't' },
     ]);
+  });
+
+  it('reports the tool calls of a complete model message', () => {
+    const message = new AIMessage({ content: 'Hi', tool_calls: [{ name: 'get_record', args: {}, id: 'c1' }] });
+    expect(parseRawStreamChunk(['updates', { model_request: { messages: [message] } }])).toEqual([{ kind: 'tool-call' }]);
+    expect(parseRawStreamChunk(['updates', { model_request: { messages: [new AIMessage('Hi')] } }])).toEqual([]);
   });
 
   it('reads token.contentBlocks as well as token.content', () => {

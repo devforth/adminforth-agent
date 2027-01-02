@@ -77,6 +77,10 @@ export const useAgentStore = defineStore('agent', () => {
     activeModeName,
     onOpenPage: openAgentPage,
     onToolApprovalRequest: addToolApprovalPart,
+    // the server did not take the message, so it goes back to the input
+    onUnauthorized: () => {
+      userMessageInput.value ||= lastMessage.value;
+    },
   });
   const {
     userMessagePlaceholder,
@@ -170,11 +174,14 @@ export const useAgentStore = defineStore('agent', () => {
         approvalPart.data.status = decision === 'approve' ? 'approved' : 'rejected';
       }
     } catch (error) {
-      if (approvalPart?.data) {
+      console.error('Error submitting tool approval', error);
+      // The approved action may have run before the error, only the server knows what is still pending.
+      if (await reloadSession(sessionId)) {
+        adminforth.alert({ message: getErrorMessage(error), variant: 'danger' });
+      } else if (approvalPart?.data) {
         approvalPart.data.status = 'pending';
         approvalPart.data.error = getErrorMessage(error);
       }
-      console.error('Error submitting tool approval', error);
     }
   }
 
@@ -199,6 +206,11 @@ export const useAgentStore = defineStore('agent', () => {
       ))
     ))
   ));
+  const isApprovalInProgress = computed(() => (
+    (currentChat.value?.messages ?? []).some((message: any) => (
+      (message.parts ?? []).some((part: any) => part.type === 'data-tool-approval' && part.data?.status === 'processing')
+    ))
+  ));
   const isMessageInputBlocked = computed(() => (
     isResponseInProgress.value || hasPendingToolApproval.value
   ));
@@ -219,6 +231,7 @@ export const useAgentStore = defineStore('agent', () => {
     addAgentMessage,
     addUserMessage,
     addDataToolCallMessage,
+    addContinueOffer,
     setCurrentChatStatus,
     updateLastAgentMessage
   } = createAgentSessionManager({
@@ -621,6 +634,10 @@ export const useAgentStore = defineStore('agent', () => {
     if (currentChat.value?.status === 'error') {
       adminforth.alert({ message: t('The message could not be edited, the chat is reloaded'), variant: 'warning' });
       await reloadSession(activeSessionId.value!);
+      // the server refused the edit, so the typed text exists only here
+      if (userMessageInput.value !== text && !currentChat.value?.messages.some((m: any) => m.metadata?.turnId === turnId && getCompiledMessageTextWithSteeredParts(m) === text)) {
+        userMessageInput.value = [userMessageInput.value, text].filter(Boolean).join('\n');
+      }
     }
     return true;
   }
@@ -673,6 +690,7 @@ export const useAgentStore = defineStore('agent', () => {
     trimmedUserMessage,
     isResponseInProgress,
     hasPendingToolApproval,
+    isApprovalInProgress,
     isMessageInputBlocked,
     isTeleportedToBody,
     setIsTeleportedToBody,
@@ -710,6 +728,7 @@ export const useAgentStore = defineStore('agent', () => {
     addAgentMessage,
     addUserMessage,
     addDataToolCallMessage,
+    addContinueOffer,
     openAgentPage,
     setCurrentChatStatus,
     updateLastAgentMessage,

@@ -84,7 +84,7 @@ export function buildAgentSystemPrompt(adminBasePath: string, chartsGuide: strin
     "For example: for record creation load mutate-data, call fetch_tool_schema for create_record, describe the planned record, and then use create_record.",
     "All admin links must be root-relative and start with '/'.",
     "Build record links as '/resource/{resourceId}/show/{primary key}' with the primary key URL-encoded, for example 's%2F1' for 's/1'. Never use bare 'resource/{resourceId}/show/{primary key}' without the leading slash.",
-    "When the user asks to open or show a page in the AdminForth UI, call navigate_user instead of only sending a link.",
+    "When the user asks to open or show a page in the AdminForth UI, call navigate_user, if you have it, instead of only sending a link.",
     "Try to call as many tools as possible in parallel in one step.",
     chartsGuide,
   ].filter(Boolean).join("\n\n");

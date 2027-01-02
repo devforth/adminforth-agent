@@ -72,7 +72,7 @@ export default class AdminForthAgentPlugin extends AdminForthPlugin {
       name: "adminforth-agent",
       getAdminforth: () => this.adminforth,
       getCheckpointer: this.getCheckpointer.bind(this),
-      toolProvider: new AgentToolProvider(() => this.adminforth),
+      toolProvider: new AgentToolProvider(() => this.adminforth, options.baseTools),
       steerBuffer: this.steerBuffer,
       attachmentsEnabled: this.turnAttachments.enabled,
       imageAttachmentsLimits: this.imageAttachmentsLimits,
@@ -210,6 +210,10 @@ export default class AdminForthAgentPlugin extends AdminForthPlugin {
       getSessionTurns: this.sessionStore.getSessionTurns.bind(this.sessionStore),
       getPendingApprovals: (sessionId, adminUser, adminPublicOrigin) =>
         this.runTurnUseCase.getPendingApprovals(sessionId, adminUser, adminPublicOrigin),
+      isContinueOffered: async (sessionId) => {
+        const state = await this.getCheckpointer().getTuple({ configurable: { thread_id: sessionId } });
+        return state?.checkpoint.channel_values.budgetSpent === true;
+      },
       createNewTurn: this.sessionStore.createNewTurn.bind(this.sessionStore),
       deleteSession: async (sessionId) => {
         await this.sessionStore.deleteSession(sessionId);

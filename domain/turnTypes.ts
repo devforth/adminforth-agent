@@ -132,6 +132,8 @@ export type AgentStreamChunk =
   /** `step` is the same for all the deltas of one model message. */
   | { kind: "text"; delta: string; step?: number }
   | { kind: "reasoning"; delta: string }
+  /** The model message is complete and calls tools. */
+  | { kind: "tool-call" }
   /** The model call budget ran out: the UI offers to continue in the next message. */
   | { kind: "continue-offer" }
   | {

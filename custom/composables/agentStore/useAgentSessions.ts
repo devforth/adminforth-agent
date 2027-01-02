@@ -170,6 +170,10 @@ export function createAgentSessionManager({
       // The session fetch can bail out (deleted/expired session), leaving no stored
       // messages — keep `messages` an array so consumers can iterate it safely.
       currentChat.value.messages = (currentSession.value?.messages ?? []).flatMap(mapStoredMessage);
+      const lastChatMessage = currentChat.value.lastMessage;
+      if (currentSession.value?.continueOffered && lastChatMessage?.role === 'assistant') {
+        lastChatMessage.parts.push({ type: 'data-continue-offer', data: {} });
+      }
       // Only the turns are stored; an approval the agent is still waiting on is replayed
       // from the backend so the user can answer it after a reload instead of being stuck.
       const pendingApprovals = currentSession.value?.pendingApprovals ?? [];
@@ -179,13 +183,25 @@ export function createAgentSessionManager({
     }
   }
 
-  /** Shows the session as the server has it, dropping what the tab keeps (e.g. after a failed edit). */
+  /**
+   * Shows the session as the server has it, dropping what the tab keeps (e.g. after a failed edit).
+   * Returns false, with the chat left as it is, when the server did not return the session.
+   */
   async function reloadSession(sessionId: string) {
-    // without the current session, switching does not save the stale chat back to the cache
-    currentSession.value = null;
-    delete sessions.value[sessionId];
+    const res = await requestSessionInfo(sessionId);
+    if (!res || res.error) {
+      // an answer, e.g. about a deleted chat: a new try can not change it, and the next message starts a new chat
+      if (res) failedSessionIds.value.delete(sessionId);
+      return false;
+    }
+    sessions.value[sessionId] = res.session;
     dropChat(sessionId);
-    await setActiveSession(sessionId);
+    if (activeSessionId.value === sessionId) {
+      // without the current session, switching does not save the stale chat back to the cache
+      currentSession.value = null;
+      await setActiveSession(sessionId);
+    }
+    return true;
   }
 
   async function deletePreSession() {
@@ -239,6 +255,10 @@ export function createAgentSessionManager({
       return;
     }
     const isTyped = explicitMessage === undefined;
+    // the chat the user opened still loads: the text stays in the input instead of going to the chat before
+    if (isTyped && currentSession.value && currentSession.value.sessionId !== activeSessionId.value) {
+      return;
+    }
     // cleared before the requests, so a text typed meanwhile is not lost
     if (isTyped) {
       userMessageInput.value = '';
@@ -312,15 +332,28 @@ export function createAgentSessionManager({
     setCurrentChat(PRE_SESSION_ID);
   }
 
+  /** The chat may be deleted in another tab, so the list is read again. */
+  async function showChangeError(error: string) {
+    adminforth.alert({ message: error, variant: 'danger' });
+    const preSession = sessionList.value.find((s: ISessionsListItem) => s.sessionId === PRE_SESSION_ID);
+    await fetchSessionsList();
+    if (preSession && !sessionList.value.includes(preSession)) {
+      sessionList.value.unshift(preSession);
+    }
+  }
+
   async function renameSession(sessionId: string, title: string) {
     const res = await callAdminForthApi({
       method: 'POST',
       path: '/agent/rename-session',
       body: { sessionId, title },
     });
+    if (!res) {
+      return;
+    }
     if (res.error) {
       console.error('Error renaming session:', res.error);
-      adminforth.alert({ message: res.error, variant: 'danger' });
+      await showChangeError(res.error);
       return;
     }
     sessionList.value.find((s: ISessionsListItem) => s.sessionId === sessionId)!.title = res.title;
@@ -350,10 +383,16 @@ export function createAgentSessionManager({
         path: '/agent/delete-session',
         body: { sessionId },
       });
+      if (!res) {
+        return;
+      }
       if (res.error) {
         console.error('Error deleting session:', res.error);
-        adminforth.alert({ message: res.error, variant: 'danger' });
-        return;
+        await showChangeError(res.error);
+        // gone on the server already: close it here too
+        if (sessionList.value.some((s: ISessionsListItem) => s.sessionId === sessionId)) {
+          return;
+        }
       }
       delete sessions.value[sessionId];
       sessionList.value = sessionList.value.filter((s: ISessionsListItem) => s.sessionId !== sessionId);
@@ -487,6 +526,12 @@ export function createAgentSessionManager({
     }
   }
 
+  function addContinueOffer(chat = currentChat.value) {
+    const lastMessage = chat!.lastMessage;
+    lastMessage.parts.push({ type: 'data-continue-offer', data: {} });
+    chat!.messages.splice(chat!.messages.length - 1, 1, lastMessage);
+  }
+
   function setCurrentChatStatus(status: any, chat = currentChat.value) { // ChatStatus type
     (chat as any)?.setStatus({status});
   }
@@ -507,6 +552,7 @@ export function createAgentSessionManager({
     addAgentMessage,
     addUserMessage,
     addDataToolCallMessage,
+    addContinueOffer,
     setCurrentChatStatus,
     updateLastAgentMessage
   };

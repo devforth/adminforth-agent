@@ -5,6 +5,7 @@ import type { Chat } from '../chat';
 import type { SpeechStreamEvent } from '../types';
 import { ref } from 'vue';
 import { getCurrentPageContext } from './agentStore/pageContext';
+import { agentFetch } from '../utils';
 import {
   createChatResponseAudioPlayback,
   endStandByAudio,
@@ -62,7 +63,7 @@ export const useAgentAudio = defineStore('agentAudio', () => {
     try {
       agentAudioMode.value = 'transcribing';
       console.log('Sending audio to server for transcription and response generation');
-      const res = await fetch(fullPath, {
+      const res = await agentFetch(fullPath, {
         method: 'POST',
         body: formData,
         headers: {
@@ -75,8 +76,9 @@ export const useAgentAudio = defineStore('agentAudio', () => {
         agentAudioMode.value = 'streaming';
         await readSpeechResponseStream(res, chat);
       } else {
-        console.error('Failed to transcribe audio:', res.statusText);
-        adminforth.alert({message: 'Failed to transcribe audio', variant: 'danger'});
+        const error = (await res.json().catch(() => null))?.error;
+        console.error('Failed to transcribe audio:', error ?? res.statusText);
+        adminforth.alert({message: error ?? 'Failed to transcribe audio', variant: 'danger'});
       }
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') {
@@ -150,7 +152,8 @@ export const useAgentAudio = defineStore('agentAudio', () => {
     console.log('Received speech stream event type:', event.type);
 
     if (event.type === 'error') {
-
+      stopStandByAudio();
+      agentStore.addAgentMessage(`Error: ${event.error}`, chat);
       return;
     }
 
@@ -164,6 +167,11 @@ export const useAgentAudio = defineStore('agentAudio', () => {
       stopStandByAudio();
       agentStore.setCurrentChatStatus('ready', chat);
       agentStore.addAgentMessage(event.data.response.text, chat);
+      return;
+    }
+
+    if (event.type === 'continue-offer') {
+      agentStore.addContinueOffer(chat);
       return;
     }
 

@@ -15,6 +15,18 @@ export function isSessionOwner(askerId: unknown, adminUser: AdminUser) {
   return String(askerId) === String(adminUser.pk);
 }
 
+/** Counts characters, not UTF-16 units, so an emoji is never cut in half. */
+export function cutSessionTitle(message: string) {
+  return Array.from(message.trim()).slice(0, 40).join("");
+}
+
+const MAX_STORED_PROMPT_LENGTH = 100_000;
+
+/** The message that started the turn, without the steers appended to it. */
+function withoutSteers(prompt: string | null) {
+  return (prompt ?? "").split(STEER_PROMPT_MARKER, 1)[0];
+}
+
 export class AgentSessionStore {
   constructor(
     private getAdminforth: () => IAdminForth,
@@ -58,12 +70,13 @@ export class AgentSessionStore {
   /**
    * Append a mid-turn steer to the current (running) turn's prompt instead of creating a
    * new record. Targets the latest non-system turn so a steer attaches to the real
-   * conversation turn, never an audio/system note.
+   * conversation turn, never an audio/system note. False when there is no such turn or
+   * its stored prompt has no room left.
    */
-  async appendSteerToCurrentTurn(sessionId: string, steerText: string) {
+  async appendSteerToCurrentTurn(sessionId: string, steerText: string): Promise<boolean> {
     const turns = await this.getAdminforth().resource(this.options.turnResource.resourceId).list(
       [Filters.EQ(this.options.turnResource.sessionIdField, sessionId)],
-      undefined,
+      10,
       undefined,
       [Sorts.DESC(this.options.turnResource.createdAtField)]
     );
@@ -71,15 +84,19 @@ export class AgentSessionStore {
       (candidate) => candidate[this.options.turnResource.promptField] !== AGENT_SYSTEM_TURN_PROMPT
     );
     if (!turn) {
-      return;
+      return false;
     }
-    const currentPrompt = turn[this.options.turnResource.promptField] ?? "";
+    const prompt = `${turn[this.options.turnResource.promptField] ?? ""}${STEER_PROMPT_MARKER}${steerText}`;
+    if (prompt.length > MAX_STORED_PROMPT_LENGTH) {
+      return false;
+    }
     await this.getAdminforth().resource(this.options.turnResource.resourceId).update(
       turn[this.options.turnResource.idField],
       {
-        [this.options.turnResource.promptField]: `${currentPrompt}${STEER_PROMPT_MARKER}${steerText}`,
+        [this.options.turnResource.promptField]: prompt,
       },
     );
+    return true;
   }
 
   async getSessionTurns(sessionId: string) {
@@ -114,7 +131,7 @@ export class AgentSessionStore {
       .filter((turn) => turn[this.options.turnResource.promptField] !== AGENT_SYSTEM_TURN_PROMPT)
       .map((turn) => ({
         id: turn[this.options.turnResource.idField],
-        prompt: turn[this.options.turnResource.promptField],
+        prompt: withoutSteers(turn[this.options.turnResource.promptField]),
         response: turn[this.options.turnResource.responseField],
         attachments: this.getTurnAttachments(turn),
         checkpointId: checkpointIdField
@@ -199,7 +216,7 @@ export class AgentSessionStore {
       .reverse()
       .filter((turn) => turn[this.options.turnResource.promptField] !== AGENT_SYSTEM_TURN_PROMPT)
       .map((turn): PreviousUserMessage => ({
-        text: turn[this.options.turnResource.promptField],
+        text: withoutSteers(turn[this.options.turnResource.promptField]),
       }));
   }
 
@@ -224,19 +241,29 @@ export class AgentSessionStore {
   ) {
     const sessionId = this.getChatSurfaceSessionId(incoming);
     const sessionResource = this.getAdminforth().resource(this.options.sessionResource.resourceId);
-    const session = await sessionResource.get(
+    const getSession = () => sessionResource.get(
       [Filters.EQ(this.options.sessionResource.idField, sessionId)]
     );
 
-    if (session) {
+    if (await getSession()) {
       return sessionId;
     }
 
-    await sessionResource.create({
-      [this.options.sessionResource.idField]: sessionId,
-      [this.options.sessionResource.titleField]: incoming.prompt.slice(0, 40) || "New Session",
-      [this.options.sessionResource.askerIdField]: String(adminUser.pk),
-    });
+    try {
+      const { error } = await sessionResource.create({
+        [this.options.sessionResource.idField]: sessionId,
+        [this.options.sessionResource.titleField]: cutSessionTitle(incoming.prompt) || "New Session",
+        [this.options.sessionResource.askerIdField]: String(adminUser.pk),
+      });
+      if (error) {
+        throw new Error(error);
+      }
+    } catch (error) {
+      // another message of the same new chat may have created the session in the meantime
+      if (!await getSession()) {
+        throw error;
+      }
+    }
 
     return sessionId;
   }
@@ -251,11 +278,7 @@ export class AgentSessionStore {
     turnId: string;
     responseText: string;
     debugHistory?: unknown;
-    /**
-     * Tip checkpoint id for this turn. Persisted only when provided AND the field is
-     * configured — so aborted/failed turns (which pass undefined) never overwrite it
-     * with a stale value.
-     */
+    /** Tip checkpoint id for this turn. Persisted only when provided AND the field is configured. */
     checkpointId?: string | null;
   }) {
     const turnUpdates: Record<string, unknown> = {

@@ -156,7 +156,7 @@ const messagesRefs = ref<Array<HTMLElement | null>>([]);
 * it follows the container height in the same layout pass, e.g. when the prompt textarea grows.
 * It is never less than the bottom fade of the mask, so at the bottom the last message isn't faded out.
 * It is padding rather than a child element on purpose: custom-vue-scrollbar measures the viewport and
-* the content with separate debounced observers, and when both resize together it briefly computes a
+* the content with separate observers, and when both resize together it briefly computes a
 * wrong scroll range and flashes the scrollbar thumb. Padding keeps the content size unchanged.
 */
 const showBottomSpacer = ref(false);

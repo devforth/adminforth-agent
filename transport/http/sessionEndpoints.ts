@@ -2,7 +2,7 @@ import type { IHttpServer } from "adminforth";
 import { Filters, Sorts } from "adminforth";
 import { randomUUID } from "crypto";
 import { z } from "zod";
-import { AGENT_SYSTEM_TURN_PROMPT, isSessionOwner } from "../../persistence/sessionStore.js";
+import { AGENT_SYSTEM_TURN_PROMPT, cutSessionTitle, isSessionOwner } from "../../persistence/sessionStore.js";
 import { getRequestOrigin } from "./requestOrigin.js";
 import type { SessionEndpointsContext } from "./context.js";
 import type { TurnAttachment } from "../../domain/turnTypes.js";
@@ -84,11 +84,13 @@ export function setupSessionEndpoints(ctx: SessionEndpointsContext, server: IHtt
           error: 'Unauthorized'
         };
       }
-      const [turns, pendingApprovals] = await Promise.all([
+      const [turns, pendingApprovals, continueOffered] = await Promise.all([
         ctx.getSessionTurns(sessionId),
         // The approval prompt lives only in the browser, so a reload has to rebuild it
         // from the agent's persisted state — otherwise the user cannot answer it.
         ctx.getPendingApprovals(sessionId, adminUser!, getRequestOrigin(headers)),
+        // the chat must load also when the checkpoint store fails
+        ctx.isContinueOffered(sessionId).catch(() => false),
       ]);
       return {
         session: {
@@ -96,6 +98,7 @@ export function setupSessionEndpoints(ctx: SessionEndpointsContext, server: IHtt
           title: session[ctx.options.sessionResource.titleField],
           timestamp: session[ctx.options.sessionResource.createdAtField],
           pendingApprovals,
+          continueOffered,
           messages: turns.flatMap(turn => {
             const messages: Array<{
               text: string;
@@ -144,7 +147,7 @@ export function setupSessionEndpoints(ctx: SessionEndpointsContext, server: IHtt
       const data = body as z.infer<typeof createSessionBodySchema>;
       const triggerMessage = data.triggerMessage;
       const userId = String(adminUser!.pk);
-      const title = triggerMessage?.slice(0, 40) || "New Session";
+      const title = cutSessionTitle(triggerMessage ?? '') || "New Session";
       const newSession = {
         [ctx.options.sessionResource.idField]: randomUUID(),
         [ctx.options.sessionResource.titleField]: title,
@@ -174,13 +177,13 @@ export function setupSessionEndpoints(ctx: SessionEndpointsContext, server: IHtt
         [Filters.EQ(ctx.options.sessionResource.idField, sessionId)]
       );
       if (!session) {
-        response.setStatus(404, 'Session not found');
+        response.setStatus(404);
         return {
           error: 'Session not found'
         };
       }
       if (!isSessionOwner(session[ctx.options.sessionResource.askerIdField], adminUser!)) {
-        response.setStatus(403, 'Unauthorized');
+        response.setStatus(403);
         return {
           error: 'Unauthorized'
         };
@@ -205,22 +208,29 @@ export function setupSessionEndpoints(ctx: SessionEndpointsContext, server: IHtt
         [Filters.EQ(ctx.options.sessionResource.idField, data.sessionId)]
       );
       if (!session) {
-        response.setStatus(404, 'Session not found');
+        response.setStatus(404);
         return {
           error: 'Session not found'
         };
       }
       if (!isSessionOwner(session[ctx.options.sessionResource.askerIdField], adminUser!)) {
-        response.setStatus(403, 'Unauthorized');
+        response.setStatus(403);
         return {
           error: 'Unauthorized'
         };
       }
+      const title = data.title.trim();
+      if (!title) {
+        response.setStatus(400);
+        return {
+          error: 'Title must not be empty'
+        };
+      }
       await ctx.adminforth.resource(ctx.options.sessionResource.resourceId).update(data.sessionId, {
-        [ctx.options.sessionResource.titleField]: data.title,
+        [ctx.options.sessionResource.titleField]: title,
       });
       return {
-        title: data.title,
+        title,
       };
     }
   });
@@ -280,7 +290,12 @@ export function setupSessionEndpoints(ctx: SessionEndpointsContext, server: IHtt
           error: 'Unauthorized'
         };
       }
-      await ctx.appendSteerToCurrentTurn(data.sessionId, data.message);
+      if (!await ctx.appendSteerToCurrentTurn(data.sessionId, data.message)) {
+        response.setStatus(409);
+        return {
+          error: 'This message cannot be added to the turn'
+        };
+      }
       return {
         ok: true
       }

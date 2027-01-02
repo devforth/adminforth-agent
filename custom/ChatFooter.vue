@@ -110,7 +110,7 @@
               @confirm="sendMessage"
             />
             <Button
-              v-else-if="!agentStore.isResponseInProgress"
+              v-else-if="!agentStore.isResponseInProgress && !agentStore.isApprovalInProgress"
               type="button"
               iconOnly
               class="rounded-full"

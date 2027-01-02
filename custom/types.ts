@@ -108,6 +108,8 @@ export interface IAgentSession {
   messages: IMessage[];
   /** Tool calls this session is still waiting for the user to approve. */
   pendingApprovals?: IApprovalDescription[];
+  /** The last answer stopped at the limit of model calls. */
+  continueOffered?: boolean;
 }
 
 export interface ISessionsListItem {
@@ -141,6 +143,9 @@ export type SpeechStreamEvent =
         sessionId: string;
         turnId: string;
       };
+    }
+  | {
+      type: 'continue-offer';
     }
   | {
       type: 'audio-start';

@@ -1,6 +1,7 @@
 import {
   AgentSessionStore,
   AGENT_SYSTEM_TURN_PROMPT,
+  cutSessionTitle,
   isSessionOwner,
 } from '../persistence/sessionStore.js';
 
@@ -64,7 +65,7 @@ describe('adminforth-agent session store', () => {
     expect(isSessionOwner('2', numericUser)).toBe(false);
 
     let created: any;
-    const store = buildStore(() => ({ get: async () => null, create: async (record: any) => { created = record; } }));
+    const store = buildStore(() => ({ get: async () => null, create: async (record: any) => { created = record; return { createdRecord: record }; } }));
     await store.getOrCreateChatSurfaceSession({ surface: 'tg', externalConversationId: 'c', prompt: 'hi' } as any, numericUser);
     expect(created.asker_id).toBe('1');
   });
@@ -403,6 +404,7 @@ describe('adminforth-agent session store', () => {
       },
       async create(record: any) {
         created = record;
+        return { createdRecord: record };
       },
     }));
 
@@ -414,5 +416,41 @@ describe('adminforth-agent session store', () => {
     expect(sessionId).toBe('telegram:conv2');
     expect(created).toMatchObject({ id: 'telegram:conv2', asker_id: 'admin1' });
     expect(created.title.length).toBe(40);
+  });
+
+  it('getOrCreateChatSurfaceSession uses the session another message created in the meantime', async () => {
+    let stored: any = null;
+    const store = buildStore(() => ({
+      async get() {
+        return stored;
+      },
+      async create(record: any) {
+        stored = record;
+        throw new Error('duplicate key value violates unique constraint "sessions_pkey"');
+      },
+    }));
+
+    await expect(store.getOrCreateChatSurfaceSession(
+      { surface: 'telegram', externalConversationId: 'conv3', prompt: 'hi', externalUserId: 'u1' } as any,
+      { pk: 'admin1' } as any,
+    )).resolves.toBe('telegram:conv3');
+  });
+
+  it.each([
+    ['throws', async () => { throw new Error('connection lost'); }],
+    ['returns an error', async () => ({ ok: false, error: 'connection lost' })],
+  ])('getOrCreateChatSurfaceSession fails when create %s and there is no session', async (_name, create) => {
+    const store = buildStore(() => ({ get: async () => null, create }));
+
+    await expect(store.getOrCreateChatSurfaceSession(
+      { surface: 'telegram', externalConversationId: 'conv4', prompt: 'hi', externalUserId: 'u1' } as any,
+      { pk: 'admin1' } as any,
+    )).rejects.toThrow('connection lost');
+  });
+
+  it('cutSessionTitle keeps 40 whole characters', () => {
+    expect(cutSessionTitle(`${'x'.repeat(39)}\u{1F600}yz`)).toBe(`${'x'.repeat(39)}\u{1F600}`);
+    expect(cutSessionTitle(' hi ')).toBe('hi');
+    expect(cutSessionTitle('   ')).toBe('');
   });
 });

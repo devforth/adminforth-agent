@@ -5,6 +5,7 @@
     :wrapperStyle = "wrapperStyle" 
     :contentStyle = "contentStyle"
     :autoHide = "scrollBarAutoHide"
+    :throttleWait = "0"
     @scroll="handleScroll"
   >
     <slot />
@@ -193,5 +194,11 @@ function handleScroll(detectScrollDown = true, customThreshold?: number): void {
 
   .scrollbar__thumb {
     border-radius: 0.25rem;
+    /* a new line overflows the chat for a frame, the thumb must not flash then */
+    animation: af-scrollbar-thumb-in 0.4s;
+  }
+
+  @keyframes af-scrollbar-thumb-in {
+    from, 50% { opacity: 0; }
   }
 </style>
